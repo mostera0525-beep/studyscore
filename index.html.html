@@ -1,0 +1,3118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>マナビスコア（ManabiScore）| 理解度重視の学習記録＆自作問題アプリ</title>
+  <!-- 外部CDN不使用・単一HTML完全自立設計 -->
+  <style>
+    /* =========================================================
+       1. デザイントークン & リセット
+       ========================================================= */
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text-main: #0F172A;
+      --text-sub: #475569;
+      --text-muted: #94A3B8;
+
+      --primary: #4F46E5;
+      --primary-hover: #4338CA;
+      --primary-soft: #EEF2FF;
+      --primary-border: #C7D2FE;
+
+      --emerald: #059669;
+      --emerald-soft: #ECFDF5;
+      --emerald-border: #A7F3D0;
+
+      --amber: #D97706;
+      --amber-soft: #FFFBEB;
+      --amber-border: #FDE68A;
+
+      --rose: #E11D48;
+      --rose-soft: #FFF1F2;
+      --rose-border: #FECDD3;
+
+      --violet: #7C3AED;
+      --violet-soft: #F5F3FF;
+      --violet-border: #DDD6FE;
+
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-full: 9999px;
+
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.06);
+      --shadow-lg: 0 20px 40px rgba(15, 23, 42, 0.14);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-main);
+      font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .hidden { display: none !important; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    /* =========================================================
+       2. レイアウト（PC左サイドバー + モバイル下部ナビ）
+       ========================================================= */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      display: none;
+      width: 260px;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      flex-direction: column;
+      flex-shrink: 0;
+      z-index: 30;
+    }
+
+    .sidebar-brand {
+      padding: 22px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #4F46E5, #6366F1);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .brand-desc {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+    }
+
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-sub);
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .nav-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    .nav-btn.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .nav-btn-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sidebar-footer {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      background: #F8FAFC;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mobile-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .main-inner {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 16px 16px 96px;
+      flex: 1;
+    }
+
+    .app-status-strip {
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0 16px 84px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .mobile-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 6px 4px max(8px, env(safe-area-inset-bottom));
+    }
+
+    .mobile-nav-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 2px;
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .mobile-nav-btn.active {
+      color: var(--primary);
+    }
+
+    @media (min-width: 768px) {
+      .sidebar { display: flex; }
+      .mobile-header, .mobile-nav { display: none; }
+      .main-inner { padding: 28px 32px 24px; }
+      .app-status-strip { padding: 0 32px 28px; }
+    }
+
+    /* =========================================================
+       3. コンポーネント（カード・ボタン・バッジ・フォーム）
+       ========================================================= */
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .card-sm {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .hero-card {
+      background: linear-gradient(135deg, #4F46E5 0%, #4338CA 60%, #6D28D9 100%);
+      color: #fff;
+      border-radius: 22px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    @media (min-width: 640px) {
+      .hero-card {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-white { background: #fff; color: var(--primary); box-shadow: var(--shadow-sm); }
+    .btn-white:hover:not(:disabled) { background: var(--primary-soft); }
+
+    .btn-emerald { background: var(--emerald); color: #fff; }
+    .btn-emerald:hover:not(:disabled) { background: #047857; }
+
+    .btn-amber { background: var(--amber); color: #fff; }
+    .btn-amber:hover:not(:disabled) { background: #B45309; }
+
+    .btn-rose { background: var(--rose); color: #fff; }
+    .btn-rose:hover:not(:disabled) { background: #BE123C; }
+
+    .btn-violet {
+      background: linear-gradient(135deg, #7C3AED, #4F46E5);
+      color: #fff;
+    }
+    .btn-violet:hover:not(:disabled) { opacity: 0.92; }
+
+    .btn-outline {
+      background: var(--bg-surface);
+      color: var(--text-sub);
+      border: 1px solid var(--border-strong);
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    .btn-soft-rose {
+      background: var(--rose-soft);
+      color: var(--rose);
+      border: 1px solid var(--rose-border);
+    }
+    .btn-soft-rose:hover:not(:disabled) { background: #FFE4E6; }
+
+    .btn-soft-indigo {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+    }
+
+    .btn-xs { padding: 6px 10px; font-size: 11px; border-radius: 9px; }
+    .btn-lg { padding: 13px 22px; font-size: 14px; border-radius: 14px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: var(--radius-full);
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-indigo { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); }
+    .badge-emerald { background: var(--emerald-soft); color: var(--emerald); border-color: var(--emerald-border); }
+    .badge-amber { background: var(--amber-soft); color: #B45309; border-color: var(--amber-border); }
+    .badge-rose { background: var(--rose-soft); color: var(--rose); border-color: var(--rose-border); }
+    .badge-violet { background: var(--violet-soft); color: var(--violet); border-color: var(--violet-border); }
+    .badge-slate { background: var(--bg-subtle); color: var(--text-sub); border-color: var(--border); }
+
+    .input, .textarea, .select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      background: var(--bg-surface);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+
+    .chip {
+      padding: 6px 12px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-sub);
+      transition: all 0.15s;
+    }
+
+    .chip:hover { border-color: var(--primary-border); color: var(--primary); }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .chip.active-emerald { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+    .chip.active-rose { background: var(--rose); color: #fff; border-color: var(--rose); }
+    .chip.active-soft { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+
+    /* =========================================================
+       4. グリッド・ユーティリティ
+       ========================================================= */
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 10px; }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid-home { display: grid; grid-template-columns: 1fr; gap: 18px; }
+
+    @media (min-width: 640px) {
+      .grid-2 { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (min-width: 1024px) {
+      .grid-4 { grid-template-columns: repeat(4, 1fr); }
+      .grid-home { grid-template-columns: 2fr 1fr; }
+    }
+
+    /* =========================================================
+       5. 赤シート（複数矩形対応）
+       ========================================================= */
+    .redsheet-stage {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      user-select: none;
+    }
+
+    .redsheet-stage.drawing {
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .redsheet-stage img {
+      display: block;
+      max-width: 100%;
+      max-height: 280px;
+      width: auto;
+      height: auto;
+    }
+
+    .redsheet-rect {
+      position: absolute;
+      background: linear-gradient(135deg, rgba(225, 29, 72, 0.90), rgba(190, 18, 60, 0.93));
+      border: 2px dashed rgba(255, 255, 255, 0.85);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+
+    .redsheet-rect.revealed {
+      opacity: 0.14;
+      border-color: rgba(225, 29, 72, 0.8);
+    }
+
+    .redsheet-del-btn {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: #0F172A;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #fff;
+      cursor: pointer;
+    }
+
+    /* =========================================================
+       6. プログレス・ローディング・空状態・バナー
+       ========================================================= */
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #E2E8F0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      background: #F8FAFC;
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 4px solid #E0E7FF;
+      border-top-color: var(--primary);
+      border-radius: 999px;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error-banner {
+      background: var(--rose-soft);
+      border: 1px solid var(--rose-border);
+      color: #9F1239;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 12px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--primary);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    /* =========================================================
+       7. トースト・モーダル・ライトボックス
+       ========================================================= */
+    .toast-container {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 320px;
+      width: calc(100% - 32px);
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      padding: 12px 16px;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 460px;
+      overflow: hidden;
+    }
+
+    .modal-box-lg {
+      max-width: 780px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #F8FAFC;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: #F8FAFC;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .lightbox-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(2, 6, 23, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 12px;
+    }
+
+    .lightbox-backdrop img {
+      max-width: 100%;
+      max-height: 82vh;
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 12px;
+    }
+
+    .step-item {
+      flex: 1;
+      min-width: 112px;
+      padding: 9px 10px;
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+    }
+
+    .step-item.active { background: var(--primary); color: #fff; }
+    .step-item.done { background: var(--emerald-soft); color: var(--emerald); }
+
+    .svg-tooltip {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      background: #0F172A;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      pointer-events: none;
+      box-shadow: var(--shadow-sm);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- ==================== PC用 左サイドバー ==================== -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-row">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+              <path d="M16 8l2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">マナビスコア</div>
+            <div class="brand-sub">ManabiScore</div>
+          </div>
+        </div>
+        <p class="brand-desc">勉強時間 × 理解度<sup>k</sup> で、<br>本当に身についた学びをスコア化。</p>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+
+      <div id="sidebar-timer-badge" class="hidden" style="padding:0 14px 10px;">
+        <button type="button" class="timer-pill" style="width:100%;justify-content:space-between;" onclick="switchTab('create')">
+          <span style="display:flex;align-items:center;gap:6px;"><span class="pulse-dot"></span>計測中</span>
+          <span id="sidebar-timer-text" class="mono">00:00</span>
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="row-between">
+          <span style="color:var(--text-sub);font-weight:600;">理解度モード</span>
+          <span id="sidebar-k-badge" class="badge badge-indigo">2乗型 (r²)</span>
+        </div>
+        <div class="row-between">
+          <span style="color:var(--text-muted);">保存先</span>
+          <span id="sidebar-storage-badge" style="font-weight:700;color:var(--text-sub);">確認中</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== メイン領域 ==================== -->
+    <div class="main-area">
+      <!-- モバイル用ヘッダー -->
+      <header class="mobile-header">
+        <div class="brand-row" style="gap:10px;">
+          <div class="brand-icon" style="width:34px;height:34px;border-radius:10px;" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+            </svg>
+          </div>
+          <div>
+            <div style="font-size:15px;font-weight:800;line-height:1.1;">マナビスコア</div>
+            <div id="mobile-k-badge" style="font-size:10px;font-weight:700;color:var(--primary);">2乗型 (r²)</div>
+          </div>
+        </div>
+        <button type="button" id="mobile-timer-badge" class="timer-pill hidden" onclick="switchTab('create')">
+          <span class="pulse-dot"></span>
+          <span id="mobile-timer-text" class="mono">00:00</span>
+        </button>
+      </header>
+
+      <main class="main-inner">
+        <!-- エラー通知バナー（異常時のみ表示） -->
+        <div id="boot-error-banner" class="error-banner hidden">
+          <div style="font-weight:800;font-size:13px;" id="boot-error-message">起動中に問題が発生しました。</div>
+          <div class="row">
+            <button type="button" class="btn btn-outline btn-xs" onclick="location.reload()">再読み込み</button>
+            <button type="button" class="btn btn-rose btn-xs" onclick="resetBrowserDbAndReload()">ブラウザDBを初期化して起動</button>
+          </div>
+        </div>
+
+        <!-- ローディング表示（必ずfinally & 3秒安全弁で非表示化） -->
+        <div id="app-loading" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 16px;gap:12px;color:var(--text-muted);">
+          <div class="spinner"></div>
+          <p style="font-size:13px;font-weight:600;">学習データを読み込んでいます...</p>
+        </div>
+
+        <!-- メインビュー -->
+        <div id="app-main" class="hidden"></div>
+      </main>
+
+      <footer class="app-status-strip">
+        <span>マナビスコア（ManabiScore）</span>
+        <span id="footer-storage-status">保存先：確認中...</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ==================== モバイル下部ナビ ==================== -->
+  <nav class="mobile-nav" id="mobile-nav"></nav>
+
+  <!-- ==================== トーストコンテナ ==================== -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ==================== 汎用確認モーダル ==================== -->
+  <div id="custom-modal" class="modal-backdrop hidden">
+    <div class="modal-box fade-in">
+      <div class="modal-body">
+        <h3 id="modal-title" style="font-size:17px;font-weight:800;margin-bottom:8px;">確認</h3>
+        <div id="modal-body" style="font-size:13px;color:var(--text-sub);line-height:1.6;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="modal-cancel-btn" class="btn btn-outline">キャンセル</button>
+        <button type="button" id="modal-confirm-btn" class="btn btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== セッション詳細モーダル ==================== -->
+  <div id="detail-modal" class="modal-backdrop hidden">
+    <div class="modal-box modal-box-lg fade-in">
+      <div class="modal-header">
+        <div id="detail-modal-header" style="min-width:0;flex:1;"></div>
+        <button type="button" class="btn btn-outline btn-xs" onclick="closeDetailModal()" aria-label="閉じる">✕</button>
+      </div>
+      <div id="detail-modal-body" class="modal-body stack"></div>
+      <div id="detail-modal-footer" class="modal-footer" style="justify-content:space-between;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 画像拡大ライトボックス ==================== -->
+  <div id="lightbox-modal" class="lightbox-backdrop hidden" onclick="closeLightbox()">
+    <button type="button" class="lightbox-close" onclick="closeLightbox()" aria-label="閉じる">✕</button>
+    <img id="lightbox-img" src="" alt="拡大画像" onclick="event.stopPropagation()">
+    <p id="lightbox-caption" style="color:#E2E8F0;font-size:13px;font-weight:600;"></p>
+  </div>
+
+  <script>
+    /* =====================================================================
+       1. 定数定義（IndexedDB / localStorage / 辞書 / ナビゲーション）
+       ===================================================================== */
+    const DB_NAME = 'ManabiScoreDB';
+    const STORE_SESSIONS = 'sessions';
+    const STORE_SETTINGS = 'settings';
+    const LS_SESSIONS_KEY = 'manabiscore_sessions_v1';
+    const LS_SETTINGS_KEY = 'manabiscore_settings_v1';
+    const LEGACY_SEEDED_KEY = 'manabiscore_seeded';
+
+    const DEFAULT_SUBJECTS = ['数学', '英語', '国語', '化学', '物理', '生物', '日本史', '世界史', '地理', '公民', '情報'];
+
+    const KEYWORD_DICTIONARY = {
+      '数学': ['二次関数', '三角関数', '微分', '積分', '確率', 'ベクトル', '数列', '図形', '平方完成', '定義域', '最大値', '最小値', '場合分け', '方程式', '不等式', '複素数', '対数', '指数', '極限'],
+      '英語': ['関係代名詞', '仮定法', '分詞', '時制', '比較', '長文', '英単語', '不定詞', '動名詞', '受動態', '前置詞', '接続詞', '先行詞', '関係副詞', 'イディオム'],
+      '物理': ['力学', '波動', '電磁気', '熱力学', '原子', '運動方程式', 'エネルギー', '運動量', 'レンズ', '電流', '電圧', '磁場', '干渉', '回折'],
+      '化学': ['酸化還元', 'モル', '物質量', '酸と塩基', '有機化学', '電池', '中和', '分子量', 'アボガドロ', '化学反応式', '平衡', '電気分解', '高分子', '気体'],
+      '生物': ['細胞', '遺伝', '光合成', '代謝', '生態', '酵素', 'DNA', '免疫', '恒常性', '神経', '進化'],
+      '社会': ['日本史', '世界史', '地理', '公民', '平安', '鎌倉', '室町', '江戸', '明治', '大正', '昭和', '憲法', '選挙', '経済', '市場', '気候'],
+      '国語': ['古文', '漢文', '現代文', '漢字', '敬語', '助動詞', '句法', '返り点', '表現技法', '要約'],
+      '情報': ['アルゴリズム', '2進数', 'ネットワーク', 'SQL', 'データベース', 'プログラミング', '論理回路', 'セキュリティ', 'IPアドレス']
+    };
+
+    const STOP_WORDS = new Set([
+      'とは', '次の', '求めよ', '答え', '問題', '説明', '理由', 'について', 'こと', 'もの', 'とき', '場合',
+      '答えよ', '選びなさい', '記述', '空欄', '入る', '適切', '正しい', '誤り', 'すべて', '以下', '上記',
+      '参考', '解説', '解答', '画像', '写真', 'ノート', 'ページ', '基本', '標準', '応用', '確認', '練習',
+      'the', 'is', 'are', 'was', 'were', 'what', 'which', 'who', 'that', 'this', 'with', 'from', 'for', 'and', 'not'
+    ]);
+
+    const DIFFICULTY_META = {
+      basic:    { label: '基本', mult: 1.0, badge: 'badge-emerald', activeChip: 'active-emerald' },
+      standard: { label: '標準', mult: 1.2, badge: 'badge-indigo',  activeChip: 'active' },
+      advanced: { label: '応用', mult: 1.5, badge: 'badge-rose',    activeChip: 'active-rose' }
+    };
+
+    const NAV_ITEMS = [
+      { id: 'home', label: 'ホーム', short: 'ホーム', icon: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>' },
+      { id: 'create', label: '作成＆テスト', short: '作成', icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>' },
+      { id: 'review', label: '復習', short: '復習', icon: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>' },
+      { id: 'history', label: '履歴＆分析', short: '分析', icon: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>' },
+      { id: 'settings', label: '設定', short: '設定', icon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' }
+    ];
+
+    /* =====================================================================
+       2. アプリ状態 & ストレージ自動フォールバック層
+       ===================================================================== */
+    let db = null;
+    let storageMode = 'memory'; // 'indexeddb' | 'localstorage' | 'memory'
+    let bootCompleted = false;
+
+    const appState = {
+      currentTab: 'home',
+      sessions: [],
+      settings: { k: 2 },
+      draft: createEmptyDraft(),
+      createStep: 1,
+      timer: { running: false, startTime: null, elapsedMs: 0, intervalId: null },
+      quiz: {
+        mode: 'create',
+        sessionId: null,
+        questions: [],
+        currentIndex: 0,
+        answerShown: false,
+        answers: [],
+        lastResult: null,
+        revealedMasks: {}
+      },
+      reviewFilter: 'all',
+      reviewRandom: false,
+      reviewOnlyWrong: false,
+      historySubject: 'all',
+      historySearch: '',
+      historySort: 'newest',
+      sim: { t: 60, rPct: 80, d: 1.2, n: 5 }
+    };
+
+    function createEmptyDraft() {
+      return {
+        subject: '数学',
+        unit: '',
+        minutes: 30,
+        testName: '',
+        testNameLocked: false,
+        testNameSource: 'auto', // 'auto' | 'manual' | 'ai'
+        namingStyle: 'standard', // 'standard' | 'simple' | 'challenge'
+        aiCandidates: [],
+        aiReason: '',
+        questions: [
+          createEmptyQuestion('basic'),
+          createEmptyQuestion('standard'),
+          createEmptyQuestion('basic')
+        ]
+      };
+    }
+
+    function createEmptyQuestion(difficulty = 'standard') {
+      return {
+        id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+        difficulty,
+        questionText: '',
+        questionImage: null,
+        questionImageName: '',
+        answerText: '',
+        answerImage: null,
+        answerImageName: '',
+        redSheetEnabled: false,
+        redSheetRects: [], // 複数マスク矩形 [{ id, x, y, w, h }]
+        lastCorrect: null
+      };
+    }
+
+    function getStorageLabel() {
+      if (storageMode === 'indexeddb') return 'IndexedDB';
+      if (storageMode === 'localstorage') return 'localStorage（代替保存）';
+      return 'メモリ（一時保存）';
+    }
+
+    function updateStorageIndicators() {
+      const label = getStorageLabel();
+      const sBadge = document.getElementById('sidebar-storage-badge');
+      const fStatus = document.getElementById('footer-storage-status');
+      if (sBadge) sBadge.textContent = storageMode === 'indexeddb' ? 'IndexedDB' : (storageMode === 'localstorage' ? 'localStorage' : 'メモリ');
+      if (fStatus) fStatus.textContent = `保存先：${label}`;
+    }
+
+    function canUseLocalStorage() {
+      try {
+        const testKey = '__ms_test__';
+        localStorage.setItem(testKey, '1');
+        localStorage.removeItem(testKey);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    /* IndexedDB.open() — onblocked / onerror / 2.5秒タイムアウト監視 */
+    function openDatabaseWithTimeout(timeoutMs = 2500) {
+      return new Promise((resolve) => {
+        if (typeof window === 'undefined' || !window.indexedDB) {
+          resolve(null);
+          return;
+        }
+        let settled = false;
+        const finish = (database) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(database);
+        };
+
+        const timer = setTimeout(() => {
+          finish(null);
+        }, timeoutMs);
+
+        try {
+          // 既存バージョンを壊さず安全に開くため、バージョン番号は指定しない
+          const req = indexedDB.open(DB_NAME);
+          req.onupgradeneeded = (e) => {
+            try {
+              const database = e.target.result;
+              if (!database.objectStoreNames.contains(STORE_SESSIONS)) {
+                database.createObjectStore(STORE_SESSIONS, { keyPath: 'id' });
+              }
+              if (!database.objectStoreNames.contains(STORE_SETTINGS)) {
+                database.createObjectStore(STORE_SETTINGS, { keyPath: 'key' });
+              }
+            } catch {
+              finish(null);
+            }
+          };
+          req.onsuccess = (e) => {
+            const database = e.target.result;
+            // 必須ストアが万一存在しない場合は安全にフォールバック
+            if (!database.objectStoreNames.contains(STORE_SESSIONS)) {
+              try { database.close(); } catch {}
+              finish(null);
+              return;
+            }
+            finish(database);
+          };
+          req.onerror = () => finish(null);
+          req.onblocked = () => finish(null);
+        } catch {
+          finish(null);
+        }
+      });
+    }
+
+    function idbGetAll(storeName) {
+      return new Promise((resolve) => {
+        if (!db || !db.objectStoreNames.contains(storeName)) {
+          resolve([]);
+          return;
+        }
+        let done = false;
+        const timer = setTimeout(() => { if (!done) { done = true; resolve([]); } }, 2000);
+        try {
+          const tx = db.transaction(storeName, 'readonly');
+          const req = tx.objectStore(storeName).getAll();
+          req.onsuccess = () => { if (!done) { done = true; clearTimeout(timer); resolve(req.result || []); } };
+          req.onerror = () => { if (!done) { done = true; clearTimeout(timer); resolve([]); } };
+        } catch {
+          if (!done) { done = true; clearTimeout(timer); resolve([]); }
+        }
+      });
+    }
+
+    function idbPut(storeName, value) {
+      return new Promise((resolve) => {
+        if (!db || !db.objectStoreNames.contains(storeName)) { resolve(false); return; }
+        let done = false;
+        const timer = setTimeout(() => { if (!done) { done = true; resolve(false); } }, 2000);
+        try {
+          const tx = db.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).put(value);
+          tx.oncomplete = () => { if (!done) { done = true; clearTimeout(timer); resolve(true); } };
+          tx.onerror = () => { if (!done) { done = true; clearTimeout(timer); resolve(false); } };
+        } catch {
+          if (!done) { done = true; clearTimeout(timer); resolve(false); }
+        }
+      });
+    }
+
+    function idbDelete(storeName, key) {
+      return new Promise((resolve) => {
+        if (!db || !db.objectStoreNames.contains(storeName)) { resolve(false); return; }
+        let done = false;
+        const timer = setTimeout(() => { if (!done) { done = true; resolve(false); } }, 2000);
+        try {
+          const tx = db.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).delete(key);
+          tx.oncomplete = () => { if (!done) { done = true; clearTimeout(timer); resolve(true); } };
+          tx.onerror = () => { if (!done) { done = true; clearTimeout(timer); resolve(false); } };
+        } catch {
+          if (!done) { done = true; clearTimeout(timer); resolve(false); }
+        }
+      });
+    }
+
+    function idbClear(storeName) {
+      return new Promise((resolve) => {
+        if (!db || !db.objectStoreNames.contains(storeName)) { resolve(false); return; }
+        let done = false;
+        const timer = setTimeout(() => { if (!done) { done = true; resolve(false); } }, 2000);
+        try {
+          const tx = db.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).clear();
+          tx.oncomplete = () => { if (!done) { done = true; clearTimeout(timer); resolve(true); } };
+          tx.onerror = () => { if (!done) { done = true; clearTimeout(timer); resolve(false); } };
+        } catch {
+          if (!done) { done = true; clearTimeout(timer); resolve(false); }
+        }
+      });
+    }
+
+    /* 統合保存API（IndexedDB → localStorage → memory） */
+    function persistToLocalStorage() {
+      try {
+        localStorage.setItem(LS_SESSIONS_KEY, JSON.stringify(appState.sessions));
+        localStorage.setItem(LS_SETTINGS_KEY, JSON.stringify(appState.settings));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function saveSession(session) {
+      if (storageMode === 'indexeddb') {
+        const ok = await idbPut(STORE_SESSIONS, session);
+        if (!ok && canUseLocalStorage()) {
+          storageMode = 'localstorage';
+          persistToLocalStorage();
+          updateStorageIndicators();
+        }
+      } else if (storageMode === 'localstorage') {
+        const ok = persistToLocalStorage();
+        if (!ok) {
+          storageMode = 'memory';
+          updateStorageIndicators();
+        }
+      }
+    }
+
+    async function removeSession(sessionId) {
+      if (storageMode === 'indexeddb') {
+        await idbDelete(STORE_SESSIONS, sessionId);
+      } else if (storageMode === 'localstorage') {
+        persistToLocalStorage();
+      }
+    }
+
+    async function saveSettings() {
+      if (storageMode === 'indexeddb') {
+        await idbPut(STORE_SETTINGS, { key: 'k', value: appState.settings.k });
+      } else if (storageMode === 'localstorage') {
+        persistToLocalStorage();
+      }
+    }
+
+    async function clearAllSessionsStorage() {
+      if (storageMode === 'indexeddb') {
+        await idbClear(STORE_SESSIONS);
+      } else if (storageMode === 'localstorage') {
+        try { localStorage.removeItem(LS_SESSIONS_KEY); } catch {}
+      }
+    }
+
+    /* ブラウザDB初期化して再起動 */
+    function resetBrowserDbAndReload() {
+      try { localStorage.removeItem(LS_SESSIONS_KEY); } catch {}
+      try { localStorage.removeItem(LS_SETTINGS_KEY); } catch {}
+      try { localStorage.removeItem(LEGACY_SEEDED_KEY); } catch {}
+      try {
+        if (db) { db.close(); db = null; }
+        const req = indexedDB.deleteDatabase(DB_NAME);
+        req.onsuccess = () => location.reload();
+        req.onerror = () => location.reload();
+        req.onblocked = () => location.reload();
+        setTimeout(() => location.reload(), 1200);
+      } catch {
+        location.reload();
+      }
+    }
+
+    /* =====================================================================
+       3. 共通ユーティリティ・スコア計算エンジン
+       ===================================================================== */
+    function round1(num) {
+      return Math.round((Number(num) || 0) * 10) / 10;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeQuestionRects(q) {
+      if (Array.isArray(q.redSheetRects)) return q.redSheetRects;
+      if (q.redSheetRect && typeof q.redSheetRect === 'object') {
+        return [{ id: 'r_legacy', ...q.redSheetRect }];
+      }
+      return [];
+    }
+
+    function getQuestionCountFactor(n) {
+      if (n < 3) return 0;
+      if (n === 3) return 0.85;
+      if (n === 4) return 0.92;
+      if (n === 5) return 1.00;
+      if (n <= 7) return 1.05;
+      return 1.10;
+    }
+
+    function getDifficultyAverage(questions) {
+      if (!questions || questions.length === 0) return 1.0;
+      const sum = questions.reduce((acc, q) => acc + (DIFFICULTY_META[q.difficulty]?.mult || 1.0), 0);
+      return sum / questions.length;
+    }
+
+    function calculateLearningScore(minutes, correctCount, totalCount, questions, k) {
+      const t = Math.max(1, Number(minutes) || 1);
+      const r = totalCount > 0 ? Math.min(1, Math.max(0, correctCount / totalCount)) : 0;
+      const rPow = Math.pow(r, k);
+      const D = getDifficultyAverage(questions);
+      const Q = getQuestionCountFactor(totalCount);
+      return {
+        t, r, rPct: Math.round(r * 100), k, rPow, D, Q,
+        score: round1(t * rPow * D * Q)
+      };
+    }
+
+    function getElapsedDays(isoDate) {
+      if (!isoDate) return 0;
+      const diffMs = Date.now() - new Date(isoDate).getTime();
+      return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+    }
+
+    function getReviewFactorInfo(days) {
+      if (days >= 7) return { factor: 0.70, label: '+70% 長期', tier: 'long', badgeClass: 'badge-amber' };
+      if (days >= 3) return { factor: 0.40, label: '+40% 中期', tier: 'mid', badgeClass: 'badge-amber' };
+      if (days >= 1) return { factor: 0.20, label: '+20% 短期', tier: 'short', badgeClass: 'badge-amber' };
+      return { factor: 0.00, label: '確認のみ', tier: 'none', badgeClass: 'badge-slate' };
+    }
+
+    function calculateReviewBonus(session, correctCount, totalCount) {
+      const days = getElapsedDays(session.lastAnsweredAt || session.createdAt);
+      const info = getReviewFactorInfo(days);
+      const baseScore = Math.max(Number(session.learningScore) || 0, 20);
+      const r = totalCount > 0 ? Math.min(1, Math.max(0, correctCount / totalCount)) : 0;
+      const rPow = Math.pow(r, 2); // 要件: r_復習 ^ 2
+      return {
+        days, ...info,
+        baseScore: round1(baseScore),
+        r, rPct: Math.round(r * 100),
+        rPow,
+        bonus: round1(baseScore * rPow * info.factor)
+      };
+    }
+
+    function getSessionTotalBonus(session) {
+      if (!session.reviewHistory || session.reviewHistory.length === 0) return 0;
+      return round1(session.reviewHistory.reduce((acc, h) => acc + (Number(h.bonus) || 0), 0));
+    }
+
+    /* =====================================================================
+       4. ローカル自動命名エンジン & Gemini API 連携（フォールバック付）
+       ===================================================================== */
+    function generateAutoTestName({ subject, unit, questions, style = 'standard' }) {
+      const qs = Array.isArray(questions) ? questions : [];
+      const count = qs.length;
+      const countLabel = count > 0 ? `（${count}問）` : '';
+
+      const diffCounts = { basic: 0, standard: 0, advanced: 0 };
+      qs.forEach(q => {
+        if (diffCounts[q.difficulty] !== undefined) diffCounts[q.difficulty]++;
+        else diffCounts.standard++;
+      });
+
+      let levelLabel = '総合演習';
+      let levelReason = '難易度混在';
+      if (count > 0) {
+        if (diffCounts.advanced / count >= 0.5) {
+          levelLabel = '応用チャレンジ'; levelReason = `応用${diffCounts.advanced}問中心`;
+        } else if (diffCounts.basic / count >= 0.6) {
+          levelLabel = '基礎確認'; levelReason = `基本${diffCounts.basic}問中心`;
+        } else if (diffCounts.standard / count >= 0.5) {
+          levelLabel = '標準演習'; levelReason = `標準${diffCounts.standard}問中心`;
+        } else {
+          levelLabel = '総合演習'; levelReason = `基本${diffCounts.basic}/標準${diffCounts.standard}/応用${diffCounts.advanced}`;
+        }
+      }
+
+      const combinedText = [
+        unit || '',
+        ...qs.map(q => `${q.questionText || ''} ${q.answerText || ''} ${q.questionImageName || ''} ${q.answerImageName || ''}`)
+      ].join(' ');
+      const photoCount = qs.filter(q => q.questionImage || q.answerImage).length;
+
+      const scores = {};
+      const addScore = (word, pts) => {
+        const w = (word || '').trim();
+        if (!w || w.length < 2 || STOP_WORDS.has(w.toLowerCase())) return;
+        scores[w] = (scores[w] || 0) + pts;
+      };
+
+      Object.entries(KEYWORD_DICTIONARY).forEach(([dictSub, words]) => {
+        words.forEach(w => {
+          const esc = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const matches = combinedText.match(new RegExp(esc, 'gi'));
+          if (matches && matches.length > 0) {
+            addScore(w, matches.length * 4 * (subject === dictSub ? 1.5 : 1.0));
+          }
+        });
+      });
+
+      (combinedText.match(/[\u4E00-\u9FFF]{2,6}/g) || []).forEach(w => addScore(w, 1.2));
+      (combinedText.match(/[\u30A0-\u30FF]{3,8}/g) || []).forEach(w => addScore(w, 1.3));
+      (combinedText.match(/\b[A-Za-z][A-Za-z0-9_]{2,12}\b/g) || []).forEach(w => addScore(w, 1.0));
+
+      const topKeywords = Object.entries(scores).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 2);
+
+      let coreTopic = '';
+      let reasonTopic = '';
+      if (topKeywords.length > 0) {
+        coreTopic = topKeywords[0];
+        reasonTopic = `キーワード「${topKeywords.join('・')}」`;
+      } else if (photoCount >= Math.max(1, Math.ceil(count * 0.5)) && combinedText.replace(/\s+/g, '').length < 20) {
+        coreTopic = `${subject ? subject + ' ' : ''}写真ノート問題`;
+        reasonTopic = `写真中心（${photoCount}枚）`;
+      } else if ((unit || '').trim()) {
+        coreTopic = unit.trim();
+        reasonTopic = `単元名「${coreTopic}」`;
+      } else {
+        coreTopic = subject ? `${subject} 学習テスト` : '自作学習テスト';
+        reasonTopic = '科目・問題数ベース';
+      }
+
+      const cStandard = `${coreTopic} ${levelLabel}${countLabel}`;
+      const cSimple = `${coreTopic}テスト${countLabel}`;
+      const cChallenge = `${coreTopic} ${diffCounts.advanced > 0 ? '応用マスター' : (diffCounts.standard > 0 ? '実力チェック' : 'パーフェクト挑戦')}${countLabel}`;
+
+      const candidates = [cStandard, cSimple, cChallenge];
+      const chosen = style === 'simple' ? cSimple : (style === 'challenge' ? cChallenge : cStandard);
+      return { testName: chosen, candidates, reason: `${reasonTopic} ＋ ${levelReason}` };
+    }
+
+    async function requestAiTestName(draft) {
+      const fallback = generateAutoTestName({
+        subject: draft.subject,
+        unit: draft.unit,
+        questions: draft.questions,
+        style: draft.namingStyle || 'standard'
+      });
+
+      const apiKey = '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const qSummary = (draft.questions || []).map((q, i) => {
+        const diff = DIFFICULTY_META[q.difficulty]?.label || '標準';
+        return `Q${i + 1}[${diff}]: 問題「${(q.questionText || '').slice(0, 120)}」 解答「${(q.answerText || '').slice(0, 80)}」`;
+      }).join('\n');
+
+      const parts = [{
+        text: `学生向け学習アプリの自作問題から、分かりやすい日本語のテスト名・候補3件・理由をJSONで提案してください。\n科目: ${draft.subject}\n単元: ${draft.unit}\n問題数: ${draft.questions.length}問\nスタイル: ${draft.namingStyle}\n問題:\n${qSummary}`
+      }];
+
+      let attached = 0;
+      for (const q of (draft.questions || [])) {
+        if (attached >= 2) break;
+        if (q.questionImage && typeof q.questionImage === 'string' && q.questionImage.startsWith('data:image/')) {
+          const m = q.questionImage.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+          if (m) {
+            parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
+            attached++;
+          }
+        }
+      }
+
+      try {
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  testName: { type: 'STRING' },
+                  candidates: { type: 'ARRAY', items: { type: 'STRING' } },
+                  reason: { type: 'STRING' }
+                },
+                propertyOrdering: ['testName', 'candidates', 'reason']
+              }
+            }
+          })
+        });
+        if (!res.ok) throw new Error('API Error');
+        const json = await res.json();
+        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('Empty');
+        const parsed = JSON.parse(text);
+        if (!parsed.testName) throw new Error('No testName');
+        return {
+          source: 'ai',
+          testName: parsed.testName,
+          candidates: Array.isArray(parsed.candidates) && parsed.candidates.length ? parsed.candidates.slice(0, 3) : fallback.candidates,
+          reason: parsed.reason || 'AIが問題内容・画像を解析して提案しました'
+        };
+      } catch {
+        return { source: 'local-fallback', ...fallback };
+      }
+    }
+
+    /* =====================================================================
+       5. 画像圧縮（Canvasリサイズ・JPEG圧縮）
+       ===================================================================== */
+    function compressImageFile(file, maxSize = 1280, quality = 0.75) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith('image/')) {
+          reject(new Error('画像ファイルを選択してください。'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('画像の読み込みに失敗しました。'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('画像の解析に失敗しました。'));
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxSize || h > maxSize) {
+              if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
+              else { w = Math.round((w * maxSize) / h); h = maxSize; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    /* =====================================================================
+       6. トースト / モーダル / ライトボックス
+       ===================================================================== */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const bg = type === 'success' ? '#059669' : (type === 'error' ? '#E11D48' : (type === 'warning' ? '#D97706' : '#0F172A'));
+      const el = document.createElement('div');
+      el.className = 'toast fade-in';
+      el.style.background = bg;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    let modalCallback = null;
+    function showConfirmModal({ title, bodyHtml, confirmText = 'OK', confirmClass = 'btn-primary', onConfirm }) {
+      const modal = document.getElementById('custom-modal');
+      const titleEl = document.getElementById('modal-title');
+      const bodyEl = document.getElementById('modal-body');
+      const btn = document.getElementById('modal-confirm-btn');
+      if (!modal || !titleEl || !bodyEl || !btn) return;
+      titleEl.textContent = title;
+      bodyEl.innerHTML = bodyHtml;
+      btn.textContent = confirmText;
+      btn.className = `btn ${confirmClass}`;
+      modalCallback = onConfirm;
+      modal.classList.remove('hidden');
+    }
+
+    function closeCustomModal() {
+      const modal = document.getElementById('custom-modal');
+      if (modal) modal.classList.add('hidden');
+      modalCallback = null;
+    }
+
+    function openLightbox(src, caption = '') {
+      if (!src) return;
+      const img = document.getElementById('lightbox-img');
+      const cap = document.getElementById('lightbox-caption');
+      const box = document.getElementById('lightbox-modal');
+      if (img) img.src = src;
+      if (cap) cap.textContent = caption;
+      if (box) box.classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      const box = document.getElementById('lightbox-modal');
+      const img = document.getElementById('lightbox-img');
+      if (box) box.classList.add('hidden');
+      if (img) img.src = '';
+    }
+
+    /* =====================================================================
+       7. ナビゲーション & 描画ディスパッチ
+       ===================================================================== */
+    function renderNavigation() {
+      const sidebar = document.getElementById('sidebar-nav');
+      const mobile = document.getElementById('mobile-nav');
+      const kText = appState.settings.k === 3 ? '3乗型 (r³)' : '2乗型 (r²)';
+      const sk = document.getElementById('sidebar-k-badge');
+      const mk = document.getElementById('mobile-k-badge');
+      if (sk) sk.textContent = kText;
+      if (mk) mk.textContent = kText;
+
+      const bonusCount = appState.sessions.filter(s => getElapsedDays(s.lastAnsweredAt || s.createdAt) >= 1).length;
+
+      if (sidebar) {
+        sidebar.innerHTML = NAV_ITEMS.map(item => {
+          const active = appState.currentTab === item.id;
+          return `
+            <button type="button" class="nav-btn ${active ? 'active' : ''}" onclick="switchTab('${item.id}')">
+              <span class="nav-btn-left">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${item.icon}</svg>
+                ${item.label}
+              </span>
+              ${item.id === 'review' && bonusCount > 0 ? `<span class="badge ${active ? 'badge-amber' : 'badge-amber'}">${bonusCount}</span>` : ''}
+            </button>
+          `;
+        }).join('');
+      }
+
+      if (mobile) {
+        mobile.innerHTML = NAV_ITEMS.map(item => {
+          const active = appState.currentTab === item.id;
+          return `
+            <button type="button" class="mobile-nav-btn ${active ? 'active' : ''}" onclick="switchTab('${item.id}')">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${active ? '2.4' : '1.9'}" stroke-linecap="round" stroke-linejoin="round">${item.icon}</svg>
+              <span>${item.short}</span>
+              ${item.id === 'review' && bonusCount > 0 ? `<span style="position:absolute;top:2px;right:20%;width:16px;height:16px;border-radius:999px;background:#D97706;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;">${bonusCount}</span>` : ''}
+            </button>
+          `;
+        }).join('');
+      }
+      updateStorageIndicators();
+    }
+
+    function switchTab(tabId) {
+      appState.currentTab = tabId;
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAll() {
+      renderNavigation();
+      renderMain();
+    }
+
+    function renderMain() {
+      const container = document.getElementById('app-main');
+      if (!container) return;
+      switch (appState.currentTab) {
+        case 'home': container.innerHTML = renderHomeTab(); break;
+        case 'create':
+          container.innerHTML = renderCreateTab();
+          attachRedSheetDragHandlers();
+          break;
+        case 'review': container.innerHTML = renderReviewTab(); break;
+        case 'history':
+          container.innerHTML = renderHistoryTab();
+          attachChartTooltips();
+          break;
+        case 'settings': container.innerHTML = renderSettingsTab(); break;
+      }
+    }
+
+    /* =====================================================================
+       8. タブ① ホーム
+       ===================================================================== */
+    function renderHomeTab() {
+      const sessions = appState.sessions;
+      const learningTotal = round1(sessions.reduce((a, s) => a + (Number(s.learningScore) || 0), 0));
+      const bonusTotal = round1(sessions.reduce((a, s) => a + getSessionTotalBonus(s), 0));
+      const grandTotal = round1(learningTotal + bonusTotal);
+      const totalMinutes = sessions.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
+      const avgAcc = sessions.length > 0
+        ? Math.round((sessions.reduce((a, s) => a + (Number(s.accuracy) || 0), 0) / sessions.length) * 100)
+        : 0;
+
+      const bonusReady = sessions.map(s => {
+        const days = getElapsedDays(s.lastAnsweredAt || s.createdAt);
+        const info = getReviewFactorInfo(days);
+        const maxBonus = round1(Math.max(Number(s.learningScore) || 0, 20) * info.factor);
+        return { s, days, info, maxBonus };
+      }).filter(x => x.days >= 1).sort((a, b) => b.days - a.days);
+
+      const weakSessions = sessions.filter(s => (Number(s.accuracy) || 0) < 0.6);
+      const recent = [...sessions].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5);
+      const maxMin = Math.max(60, ...recent.map(s => s.minutes || 0));
+      const maxScore = Math.max(60, ...recent.map(s => s.learningScore || 0));
+
+      return `
+        <div class="stack fade-in">
+          <div class="hero-card">
+            <div>
+              <span class="badge" style="background:rgba(255,255,255,0.18);color:#fff;margin-bottom:8px;">
+                理解度モード：${appState.settings.k === 3 ? '3乗型 (r³ 超ストイック)' : '2乗型 (r² おすすめ)'}
+              </span>
+              <h2 style="font-size:26px;font-weight:800;letter-spacing:-0.02em;">おかえりなさい！</h2>
+              <p style="font-size:13px;color:#E0E7FF;margin-top:4px;">「自作問題 × 自己採点」で、質の高い学びをスコアで積み上げましょう。</p>
+            </div>
+            <button type="button" class="btn btn-white btn-lg" onclick="startNewStudy()">＋ 今日の学習を始める</button>
+          </div>
+
+          <div class="grid-4">
+            <div class="card-sm">
+              <div style="font-size:12px;color:var(--text-sub);font-weight:600;">総合スコア</div>
+              <div class="tabular" style="font-size:26px;font-weight:800;margin-top:4px;">${grandTotal.toFixed(1)}<span style="font-size:12px;color:var(--text-muted);margin-left:3px;">点</span></div>
+              <div style="font-size:11px;color:var(--primary);font-weight:700;margin-top:4px;">学習 ＋ 復習ボーナス</div>
+            </div>
+            <div class="card-sm">
+              <div style="font-size:12px;color:var(--text-sub);font-weight:600;">学習スコア合計</div>
+              <div class="tabular" style="font-size:26px;font-weight:800;color:var(--primary);margin-top:4px;">${learningTotal.toFixed(1)}<span style="font-size:12px;color:var(--text-muted);margin-left:3px;">点</span></div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">全 ${sessions.length} セッション</div>
+            </div>
+            <div class="card-sm">
+              <div style="font-size:12px;color:var(--text-sub);font-weight:600;">復習ボーナス合計</div>
+              <div class="tabular" style="font-size:26px;font-weight:800;color:var(--amber);margin-top:4px;">+${bonusTotal.toFixed(1)}<span style="font-size:12px;color:var(--text-muted);margin-left:3px;">点</span></div>
+              <div style="font-size:11px;color:#B45309;font-weight:700;margin-top:4px;">ボーナス待ち ${bonusReady.length}件</div>
+            </div>
+            <div class="card-sm">
+              <div style="font-size:12px;color:var(--text-sub);font-weight:600;">勉強時間 / 平均正答率</div>
+              <div class="tabular" style="font-size:22px;font-weight:800;color:var(--emerald);margin-top:6px;">${totalMinutes}<span style="font-size:11px;color:var(--text-muted);margin:0 6px 0 2px;">分</span>${avgAcc}<span style="font-size:11px;color:var(--text-muted);margin-left:2px;">%</span></div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${totalMinutes >= 60 ? `約 ${(totalMinutes / 60).toFixed(1)} 時間` : 'これから積み上げよう'}</div>
+            </div>
+          </div>
+
+          <div class="grid-home">
+            <!-- ボーナス発生中の復習待ちリスト -->
+            <div class="card stack-sm">
+              <div class="row-between">
+                <h3 style="font-size:15px;font-weight:800;">ボーナス発生中の復習待ちリスト</h3>
+                <button type="button" style="font-size:12px;font-weight:700;color:var(--primary);" onclick="switchTab('review')">すべて見る</button>
+              </div>
+              ${sessions.length === 0 ? `
+                <div class="empty-state">
+                  <div style="font-size:14px;font-weight:800;color:var(--text-main);">まだ学習記録がありません</div>
+                  <p style="font-size:12px;color:var(--text-sub);">最初の自作問題を作ってテストすると、スコアと復習スケジュールがここに表示されます。</p>
+                  <button type="button" class="btn btn-primary" onclick="startNewStudy()">最初の問題・学習記録を作成</button>
+                </div>
+              ` : bonusReady.length === 0 ? `
+                <div class="empty-state" style="padding:28px 16px;">
+                  <div style="font-size:13px;font-weight:700;color:var(--text-sub);">現在ボーナス対象（1日以上経過）の単元はありません。</div>
+                  <p style="font-size:12px;color:var(--text-muted);">学習から1日経つと自動でここに表示されます。</p>
+                </div>
+              ` : bonusReady.slice(0, 4).map(({ s, days, info, maxBonus }) => `
+                <div class="card-sm row-between" style="background:#F8FAFC;">
+                  <div style="min-width:0;flex:1;">
+                    <div class="row" style="gap:6px;margin-bottom:4px;">
+                      <span class="badge ${info.badgeClass}">${info.label}（${days}日前）</span>
+                      <span class="badge badge-indigo">${escapeHtml(s.subject)}</span>
+                    </div>
+                    <div class="truncate" style="font-weight:800;font-size:14px;">${escapeHtml(s.testName || s.unit)}</div>
+                    <div style="font-size:12px;color:var(--text-sub);">${escapeHtml(s.unit)} ・ 前回正答率 ${Math.round((s.accuracy || 0) * 100)}% ・ ${s.totalCount}問</div>
+                  </div>
+                  <div class="row" style="flex-shrink:0;">
+                    <div style="text-align:right;">
+                      <div style="font-size:10px;color:#B45309;font-weight:700;">今これを解き直すと</div>
+                      <div class="tabular" style="font-size:16px;font-weight:800;color:var(--amber);">+${maxBonus.toFixed(1)}点！</div>
+                    </div>
+                    <button type="button" class="btn btn-amber btn-xs" onclick="startReview('${s.id}')">復習する</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- 右カラム：要復習アラート＆直近比較 -->
+            <div class="stack">
+              <div class="card" style="border-color:var(--rose-border);">
+                <h3 style="font-size:14px;font-weight:800;margin-bottom:10px;">要復習アラート（60%未満）</h3>
+                ${weakSessions.length === 0 ? `
+                  <div style="padding:12px;border-radius:12px;background:var(--emerald-soft);border:1px solid var(--emerald-border);color:var(--emerald);font-size:12px;font-weight:700;">
+                    現在、正答率60%未満の要復習単元はありません。
+                  </div>
+                ` : `<div class="stack-sm">${weakSessions.slice(0, 3).map(s => `
+                  <div class="row-between" style="padding:10px;border-radius:12px;background:var(--rose-soft);border:1px solid var(--rose-border);">
+                    <div style="min-width:0;flex:1;">
+                      <div style="font-size:11px;font-weight:700;color:var(--rose);">${escapeHtml(s.subject)}・正答率 ${Math.round((s.accuracy || 0) * 100)}%</div>
+                      <div class="truncate" style="font-size:12px;font-weight:800;">${escapeHtml(s.testName || s.unit)}</div>
+                    </div>
+                    <button type="button" class="btn btn-rose btn-xs" onclick="startReview('${s.id}')">再挑戦</button>
+                  </div>
+                `).join('')}</div>`}
+              </div>
+
+              <div class="card">
+                <div class="row-between" style="margin-bottom:10px;">
+                  <h3 style="font-size:14px;font-weight:800;">時間 vs スコア（直近）</h3>
+                  <button type="button" style="font-size:11px;font-weight:700;color:var(--primary);" onclick="switchTab('history')">分析へ</button>
+                </div>
+                ${recent.length === 0 ? `<p style="font-size:12px;color:var(--text-muted);">記録が追加されると比較バーが表示されます。</p>` : `
+                  <div class="stack-sm">${recent.map(s => `
+                    <div>
+                      <div class="row-between" style="font-size:11px;margin-bottom:3px;">
+                        <span class="truncate" style="font-weight:700;max-width:145px;">${escapeHtml(s.subject)}: ${escapeHtml(s.testName || s.unit)}</span>
+                        <span class="tabular" style="color:var(--text-sub);">${s.minutes}分 / <b style="color:var(--emerald);">${s.learningScore}点</b></span>
+                      </div>
+                      <div class="progress-track" style="height:6px;margin-bottom:3px;"><div class="progress-fill" style="background:var(--primary);width:${Math.min(100, (s.minutes / maxMin) * 100)}%;"></div></div>
+                      <div class="progress-track" style="height:6px;"><div class="progress-fill" style="background:var(--emerald);width:${Math.min(100, (s.learningScore / maxScore) * 100)}%;"></div></div>
+                    </div>
+                  `).join('')}</div>
+                `}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function startNewStudy() {
+      appState.createStep = 1;
+      switchTab('create');
+    }
+
+    /* =====================================================================
+       9. タブ② 作成＆テスト
+       ===================================================================== */
+    function renderCreateTab() {
+      if (appState.createStep === 3 && appState.quiz.mode === 'create') return renderQuizView();
+      if (appState.createStep === 4 && appState.quiz.mode === 'create') return renderResultView();
+
+      const d = appState.draft;
+      const qCount = d.questions.length;
+      const qFactor = getQuestionCountFactor(qCount);
+      const dAvg = getDifficultyAverage(d.questions);
+      const validCount = d.questions.filter(q => (q.questionText && q.questionText.trim()) || q.questionImage).length;
+      const canStartTest = qCount >= 3 && validCount === qCount && (d.unit || '').trim().length > 0;
+
+      const autoNaming = generateAutoTestName({
+        subject: d.subject, unit: d.unit, questions: d.questions, style: d.namingStyle || 'standard'
+      });
+      if (!d.testNameLocked && d.testNameSource !== 'ai') {
+        d.testName = autoNaming.testName;
+        d.testNameSource = 'auto';
+      }
+      const displayCandidates = (d.testNameSource === 'ai' && d.aiCandidates.length > 0) ? d.aiCandidates : autoNaming.candidates;
+      const displayReason = (d.testNameSource === 'ai' && d.aiReason) ? d.aiReason : autoNaming.reason;
+      const badgeInfo = d.testNameSource === 'ai'
+        ? { label: 'AI提案', cls: 'badge-violet' }
+        : (d.testNameLocked ? { label: '手動編集中', cls: 'badge-amber' } : { label: '自動命名中', cls: 'badge-emerald' });
+
+      const qPct = Math.min(100, (qCount / 8) * 100);
+      let qHint = '';
+      if (qCount < 3) qHint = `<b style="color:var(--rose);">最低3問必要です（あと ${3 - qCount} 問追加してください）</b>`;
+      else if (qCount < 5) qHint = `<b style="color:#B45309;">あと ${5 - qCount} 問作れば減点なし（×1.00）！</b>`;
+      else if (qCount === 5) qHint = `<b style="color:var(--emerald);">基準クリア（×1.00）！6問以上でさらにアップ。</b>`;
+      else if (qCount <= 7) qHint = `<b style="color:var(--primary);">ボーナス中（×1.05）！8問で上限（×1.10）。</b>`;
+      else qHint = `<b style="color:var(--primary);">問題数ボーナス上限達成（×1.10）！</b>`;
+
+      const timerSec = Math.floor(getCurrentTimerMs() / 1000);
+      const mm = String(Math.floor(timerSec / 60)).padStart(2, '0');
+      const ss = String(timerSec % 60).padStart(2, '0');
+
+      return `
+        <div class="stack fade-in">
+          <div class="card step-bar">
+            ${[
+              { n: 1, label: '① 基本情報と時間' },
+              { n: 2, label: '② 自作問題エディタ' },
+              { n: 3, label: '③ テスト・自己採点' },
+              { n: 4, label: '④ スコア結果' }
+            ].map(s => `
+              <button type="button" class="step-item ${appState.createStep === s.n ? 'active' : (s.n < appState.createStep ? 'done' : '')}"
+                ${s.n <= 2 ? `onclick="appState.createStep=${s.n};renderMain()"` : 'disabled'}>${s.label}</button>
+            `).join('')}
+          </div>
+
+          ${appState.createStep === 1 ? `
+            <div class="card stack">
+              <div>
+                <h2 style="font-size:19px;font-weight:800;">ステップ① 基本情報と勉強時間</h2>
+                <p style="font-size:12px;color:var(--text-sub);margin-top:2px;">内蔵タイマーで測るか、勉強時間（分）を直接入力できます。</p>
+              </div>
+
+              <div>
+                <label style="display:block;font-weight:700;font-size:13px;margin-bottom:8px;">科目</label>
+                <div class="row" style="gap:6px;margin-bottom:10px;">
+                  ${DEFAULT_SUBJECTS.map(sub => `
+                    <button type="button" class="chip ${d.subject === sub ? 'active' : ''}" onclick="appState.draft.subject='${sub}';renderMain()">${sub}</button>
+                  `).join('')}
+                </div>
+                <input class="input" style="max-width:280px;" type="text" value="${escapeHtml(d.subject)}" oninput="appState.draft.subject=this.value" placeholder="自由入力（例：簿記、情報）">
+              </div>
+
+              <div>
+                <label style="display:block;font-weight:700;font-size:13px;margin-bottom:8px;">単元名・学習テーマ <span style="color:var(--rose);">*</span></label>
+                <input class="input" type="text" value="${escapeHtml(d.unit)}" oninput="appState.draft.unit=this.value" placeholder="例：二次関数の最大・最小、関係代名詞 who/which">
+              </div>
+
+              <div class="grid-2">
+                <div class="card-sm" style="background:var(--primary-soft);border-color:var(--primary-border);text-align:center;">
+                  <div style="font-size:12px;font-weight:700;color:var(--primary);">内蔵タイマー</div>
+                  <div id="create-timer-display" class="mono" style="font-size:36px;font-weight:800;color:#312E81;margin:8px 0;">${mm}:${ss}</div>
+                  <div class="row" style="justify-content:center;">
+                    <button type="button" class="btn ${appState.timer.running ? 'btn-amber' : 'btn-primary'} btn-xs" onclick="toggleTimer()">${appState.timer.running ? '一時停止' : '開始'}</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="applyTimerToMinutes()">完了して反映</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="resetTimer()">リセット</button>
+                  </div>
+                </div>
+
+                <div class="card-sm" style="background:#F8FAFC;">
+                  <label style="display:block;font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:8px;">記録する勉強時間（分）</label>
+                  <div class="row">
+                    <input class="input" style="width:110px;text-align:center;font-size:18px;font-weight:800;" type="number" min="1" max="999" value="${d.minutes}" oninput="appState.draft.minutes=Math.max(1, parseInt(this.value)||1)">
+                    <span style="font-weight:700;color:var(--text-sub);">分</span>
+                  </div>
+                  <div class="row" style="margin-top:12px;gap:6px;">
+                    <button type="button" class="btn btn-outline btn-xs" onclick="addDraftMinutes(5)">+5分</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="addDraftMinutes(15)">+15分</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="addDraftMinutes(30)">+30分</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-primary btn-lg" onclick="appState.createStep=2;renderMain()">次へ：自作問題を作成 →</button>
+              </div>
+            </div>
+          ` : `
+            <!-- ライブ係数モニター -->
+            <div class="card stack-sm">
+              <div class="row-between">
+                <div>
+                  <div style="font-size:12px;font-weight:700;color:var(--text-sub);">${escapeHtml(d.subject)}・${escapeHtml(d.unit || '（単元名未入力）')}・${d.minutes}分</div>
+                  <h2 style="font-size:19px;font-weight:800;">自作問題エディタ（現在 ${qCount} 問）</h2>
+                </div>
+                <div class="row">
+                  <span class="badge badge-indigo">難易度平均 D: ×${dAvg.toFixed(2)}</span>
+                  <span class="badge badge-amber">問題数係数 Q: ${qCount < 3 ? '不可' : '×' + qFactor.toFixed(2)}</span>
+                </div>
+              </div>
+              <div class="row-between" style="font-size:12px;">
+                <span>${qHint}</span>
+                <span class="mono" style="color:var(--text-muted);">${qCount} / 8問（上限）</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${qPct}%;background:${qCount < 3 ? 'var(--rose)' : (qCount < 5 ? 'var(--amber)' : 'var(--emerald)')};"></div>
+              </div>
+            </div>
+
+            <!-- 問題カード一覧 -->
+            <div class="stack">
+              ${d.questions.map((q, idx) => renderQuestionEditorCard(q, idx)).join('')}
+            </div>
+
+            <!-- テスト名 自動命名パネル -->
+            <div class="card stack-sm" style="border-color:var(--primary-border);">
+              <div class="row-between">
+                <div class="row">
+                  <h3 style="font-size:15px;font-weight:800;">テスト名（自動命名）</h3>
+                  <span id="naming-status-badge" class="badge ${badgeInfo.cls}">${badgeInfo.label}</span>
+                </div>
+                <div class="row" style="gap:6px;">
+                  ${[{ id: 'standard', label: '標準' }, { id: 'simple', label: 'シンプル' }, { id: 'challenge', label: 'チャレンジ' }].map(st => `
+                    <button type="button" class="chip ${(d.namingStyle || 'standard') === st.id ? 'active' : ''}" style="padding:4px 10px;font-size:11px;" onclick="setDraftNamingStyle('${st.id}')">${st.label}</button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="row">
+                <input id="draft-testname-input" class="input" style="flex:1;min-width:220px;font-weight:700;" type="text"
+                  value="${escapeHtml(d.testName)}" oninput="handleManualTestNameInput(this.value)" placeholder="問題を作成すると自動でテスト名が入ります">
+                ${(d.testNameLocked || d.testNameSource === 'ai') ? `<button type="button" class="btn btn-outline btn-xs" onclick="unlockAutoTestName()">自動に戻す</button>` : ''}
+                <button type="button" id="ai-naming-btn" class="btn btn-violet btn-xs" onclick="triggerAiNamingForDraft()">✨ AIで詳しく命名</button>
+              </div>
+
+              <div>
+                <div style="font-size:11px;font-weight:700;color:var(--text-sub);margin-bottom:6px;">候補チップ（タップで適用）：</div>
+                <div class="row" id="naming-candidates-box" style="gap:6px;">
+                  ${displayCandidates.map(cand => `
+                    <button type="button" class="chip ${d.testName === cand ? 'active-soft' : ''}" onclick="selectTestNameCandidate(${JSON.stringify(cand).replace(/"/g, '&quot;')})">${escapeHtml(cand)}</button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="row-between" style="font-size:11px;padding-top:4px;">
+                <span id="naming-reason-badge" class="badge badge-slate">命名理由：${escapeHtml(displayReason)}</span>
+                <span style="color:var(--text-muted);">※AIボタン押下時のみAPIへ送信（失敗時は自動フォールバック）</span>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-soft-indigo" style="width:100%;padding:14px;border-style:dashed;border-width:2px;" onclick="addDraftQuestion()">＋ 問題を追加する</button>
+
+            <div class="card row-between">
+              <button type="button" class="btn btn-outline" onclick="appState.createStep=1;renderMain()">← 基本情報に戻る</button>
+              <div style="text-align:right;">
+                ${!canStartTest ? `<div style="font-size:11px;font-weight:700;color:var(--rose);margin-bottom:6px;">
+                  ${!(d.unit || '').trim() ? '単元名を入力してください。' : (qCount < 3 ? '問題を3問以上作成してください。' : 'すべての問題にテキストまたは画像を入力してください。')}
+                </div>` : ''}
+                <button type="button" class="btn btn-emerald btn-lg" ${canStartTest ? '' : 'disabled'} onclick="startCreateQuiz()">テスト・自己採点を始める（${qCount}問）</button>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderQuestionEditorCard(q, idx) {
+      const rects = normalizeQuestionRects(q);
+      return `
+        <div class="card stack-sm">
+          <div class="row-between" style="padding-bottom:10px;border-bottom:1px solid var(--border);">
+            <div class="row" style="gap:6px;">
+              <span class="badge" style="background:#0F172A;color:#fff;">Q${idx + 1}</span>
+              ${Object.entries(DIFFICULTY_META).map(([key, meta]) => `
+                <button type="button" class="chip ${q.difficulty === key ? meta.activeChip : ''}" style="padding:4px 10px;font-size:11px;"
+                  onclick="setDraftQuestionDifficulty(${idx}, '${key}')">${meta.label} ×${meta.mult}</button>
+              `).join('')}
+            </div>
+            ${appState.draft.questions.length > 1 ? `<button type="button" class="btn btn-soft-rose btn-xs" onclick="removeDraftQuestion(${idx})">削除</button>` : ''}
+          </div>
+
+          <div class="grid-2">
+            <div class="stack-sm">
+              <label style="font-size:12px;font-weight:700;color:var(--text-sub);">問題テキスト・写真</label>
+              <textarea class="textarea" rows="3" oninput="appState.draft.questions[${idx}].questionText=this.value;refreshAutoTestNameUI()"
+                placeholder="問題文を入力（写真のみでもOK）">${escapeHtml(q.questionText)}</textarea>
+              <div class="row" style="gap:6px;">
+                <label class="btn btn-outline btn-xs" style="cursor:pointer;">
+                  問題写真を追加
+                  <input type="file" accept="image/*" class="hidden" onchange="handleDraftImageUpload(event, ${idx}, 'questionImage')">
+                </label>
+                ${q.questionImage ? `
+                  <button type="button" class="btn ${q.redSheetEnabled ? 'btn-rose' : 'btn-soft-rose'} btn-xs" onclick="toggleRedSheet(${idx})">
+                    ${q.redSheetEnabled ? '赤シート描画モード中' : '赤シートを追加'}
+                  </button>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="clearDraftImage(${idx}, 'questionImage')">画像削除</button>
+                ` : ''}
+              </div>
+              ${q.questionImage ? `
+                <div>
+                  <div class="redsheet-stage ${q.redSheetEnabled ? 'drawing' : ''}" data-redsheet-idx="${idx}">
+                    <img src="${q.questionImage}" alt="問題画像" draggable="false">
+                    ${rects.map((r, rIdx) => `
+                      <div class="redsheet-rect" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;pointer-events:${q.redSheetEnabled ? 'auto' : 'none'};">
+                        <span>赤シート${rIdx + 1}</span>
+                        ${q.redSheetEnabled ? `<button type="button" class="redsheet-del-btn" onclick="event.stopPropagation();removeRedSheetRect(${idx}, ${rIdx})" title="このマスクを削除">×</button>` : ''}
+                      </div>
+                    `).join('')}
+                  </div>
+                  ${q.redSheetEnabled ? `<p style="font-size:11px;color:var(--rose);margin-top:6px;">画像の上をドラッグすると赤いマスク矩形を複数作成できます。右上の×で個別削除。</p>` : ''}
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="stack-sm">
+              <label style="font-size:12px;font-weight:700;color:var(--text-sub);">解答・解説テキスト・写真</label>
+              <textarea class="textarea" rows="3" oninput="appState.draft.questions[${idx}].answerText=this.value;refreshAutoTestNameUI()"
+                placeholder="答え・解説を入力（赤シート利用時は空でもOK）">${escapeHtml(q.answerText)}</textarea>
+              <div class="row" style="gap:6px;">
+                <label class="btn btn-outline btn-xs" style="cursor:pointer;">
+                  解説写真を追加
+                  <input type="file" accept="image/*" class="hidden" onchange="handleDraftImageUpload(event, ${idx}, 'answerImage')">
+                </label>
+                ${q.answerImage ? `<button type="button" class="btn btn-outline btn-xs" onclick="clearDraftImage(${idx}, 'answerImage')">画像削除</button>` : ''}
+              </div>
+              ${q.answerImage ? `
+                <div class="redsheet-stage">
+                  <img src="${q.answerImage}" alt="解答画像" style="cursor:zoom-in;" onclick="openLightbox('${q.answerImage}', 'Q${idx + 1} 解答・解説')">
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function addDraftMinutes(add) { appState.draft.minutes = Math.max(1, (Number(appState.draft.minutes) || 0) + add); renderMain(); }
+    function setDraftQuestionDifficulty(idx, diff) { appState.draft.questions[idx].difficulty = diff; renderMain(); }
+    function addDraftQuestion() { appState.draft.questions.push(createEmptyQuestion('standard')); renderMain(); }
+    function removeDraftQuestion(idx) { appState.draft.questions.splice(idx, 1); renderMain(); }
+    function toggleRedSheet(idx) {
+      const q = appState.draft.questions[idx];
+      q.redSheetEnabled = !q.redSheetEnabled;
+      renderMain();
+    }
+    function removeRedSheetRect(qIdx, rIdx) {
+      const q = appState.draft.questions[qIdx];
+      q.redSheetRects = normalizeQuestionRects(q).filter((_, i) => i !== rIdx);
+      renderMain();
+    }
+    function clearDraftImage(idx, field) {
+      appState.draft.questions[idx][field] = null;
+      if (field === 'questionImage') {
+        appState.draft.questions[idx].redSheetEnabled = false;
+        appState.draft.questions[idx].redSheetRects = [];
+      }
+      renderMain();
+    }
+    async function handleDraftImageUpload(event, idx, field) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file);
+        appState.draft.questions[idx][field] = compressed;
+        appState.draft.questions[idx][field + 'Name'] = file.name || '';
+        showToast('画像を圧縮して追加しました', 'success');
+        renderMain();
+      } catch (err) {
+        showToast(err.message || '画像の追加に失敗しました', 'error');
+      }
+    }
+
+    function refreshAutoTestNameUI() {
+      const d = appState.draft;
+      if (d.testNameLocked || d.testNameSource === 'ai') return;
+      const auto = generateAutoTestName({ subject: d.subject, unit: d.unit, questions: d.questions, style: d.namingStyle || 'standard' });
+      d.testName = auto.testName;
+      const input = document.getElementById('draft-testname-input');
+      if (input && document.activeElement !== input) input.value = auto.testName;
+      const reasonEl = document.getElementById('naming-reason-badge');
+      if (reasonEl) reasonEl.textContent = `命名理由：${auto.reason}`;
+      const candBox = document.getElementById('naming-candidates-box');
+      if (candBox) {
+        candBox.innerHTML = auto.candidates.map(cand => `
+          <button type="button" class="chip ${d.testName === cand ? 'active-soft' : ''}" onclick="selectTestNameCandidate(${JSON.stringify(cand).replace(/"/g, '&quot;')})">${escapeHtml(cand)}</button>
+        `).join('');
+      }
+    }
+
+    function handleManualTestNameInput(val) {
+      appState.draft.testName = val;
+      appState.draft.testNameLocked = true;
+      appState.draft.testNameSource = 'manual';
+      const badge = document.getElementById('naming-status-badge');
+      if (badge) { badge.textContent = '手動編集中'; badge.className = 'badge badge-amber'; }
+    }
+
+    function setDraftNamingStyle(style) {
+      appState.draft.namingStyle = style;
+      appState.draft.testNameLocked = false;
+      appState.draft.testNameSource = 'auto';
+      renderMain();
+    }
+
+    function selectTestNameCandidate(name) {
+      appState.draft.testName = name;
+      appState.draft.testNameLocked = true;
+      appState.draft.testNameSource = 'manual';
+      renderMain();
+    }
+
+    function unlockAutoTestName() {
+      appState.draft.testNameLocked = false;
+      appState.draft.testNameSource = 'auto';
+      appState.draft.aiCandidates = [];
+      appState.draft.aiReason = '';
+      renderMain();
+    }
+
+    async function triggerAiNamingForDraft() {
+      const btn = document.getElementById('ai-naming-btn');
+      if (btn) { btn.disabled = true; btn.textContent = '解析中...'; }
+      const res = await requestAiTestName(appState.draft);
+      appState.draft.testName = res.testName;
+      appState.draft.testNameLocked = false;
+      if (res.source === 'ai') {
+        appState.draft.testNameSource = 'ai';
+        appState.draft.aiCandidates = res.candidates;
+        appState.draft.aiReason = res.reason;
+        showToast('AIがテスト名を提案しました！', 'success');
+      } else {
+        appState.draft.testNameSource = 'auto';
+        appState.draft.aiCandidates = [];
+        appState.draft.aiReason = '';
+        showToast('ローカル自動命名で生成しました', 'info');
+      }
+      renderMain();
+    }
+
+    /* 赤シート ドラッグ矩形追加（Pointerイベント対応・マウス/タッチ共通） */
+    function attachRedSheetDragHandlers() {
+      document.querySelectorAll('[data-redsheet-idx]').forEach(stage => {
+        const idx = Number(stage.getAttribute('data-redsheet-idx'));
+        const q = appState.draft.questions[idx];
+        if (!q || !q.redSheetEnabled) return;
+
+        let drawing = false;
+        let startX = 0, startY = 0;
+        let previewEl = null;
+
+        const getPct = (e) => {
+          const rect = stage.getBoundingClientRect();
+          const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+          const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+          return { x, y };
+        };
+
+        stage.addEventListener('pointerdown', (e) => {
+          if (e.target.closest('.redsheet-del-btn')) return;
+          drawing = true;
+          const p = getPct(e);
+          startX = p.x; startY = p.y;
+          previewEl = document.createElement('div');
+          previewEl.className = 'redsheet-rect';
+          previewEl.style.left = `${startX}%`;
+          previewEl.style.top = `${startY}%`;
+          previewEl.style.width = '1%';
+          previewEl.style.height = '1%';
+          previewEl.style.pointerEvents = 'none';
+          stage.appendChild(previewEl);
+          stage.setPointerCapture?.(e.pointerId);
+        });
+
+        stage.addEventListener('pointermove', (e) => {
+          if (!drawing || !previewEl) return;
+          const p = getPct(e);
+          previewEl.style.left = `${Math.min(startX, p.x)}%`;
+          previewEl.style.top = `${Math.min(startY, p.y)}%`;
+          previewEl.style.width = `${Math.max(2, Math.abs(p.x - startX))}%`;
+          previewEl.style.height = `${Math.max(2, Math.abs(p.y - startY))}%`;
+        });
+
+        const finish = (e) => {
+          if (!drawing) return;
+          drawing = false;
+          const p = getPct(e);
+          const w = Math.abs(p.x - startX);
+          const h = Math.abs(p.y - startY);
+          if (previewEl) { previewEl.remove(); previewEl = null; }
+          if (w >= 4 && h >= 4) {
+            const list = normalizeQuestionRects(q).slice();
+            list.push({
+              id: 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              x: Math.min(startX, p.x),
+              y: Math.min(startY, p.y),
+              w, h
+            });
+            q.redSheetRects = list;
+            renderMain();
+          }
+        };
+
+        stage.addEventListener('pointerup', finish);
+        stage.addEventListener('pointercancel', finish);
+      });
+    }
+
+    /* =====================================================================
+       10. タイマー
+       ===================================================================== */
+    function getCurrentTimerMs() {
+      return appState.timer.running
+        ? appState.timer.elapsedMs + (Date.now() - appState.timer.startTime)
+        : appState.timer.elapsedMs;
+    }
+
+    function updateTimerUI() {
+      const sec = Math.floor(getCurrentTimerMs() / 1000);
+      const text = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+      const mainEl = document.getElementById('create-timer-display');
+      const sText = document.getElementById('sidebar-timer-text');
+      const mText = document.getElementById('mobile-timer-text');
+      const sBadge = document.getElementById('sidebar-timer-badge');
+      const mBadge = document.getElementById('mobile-timer-badge');
+      if (mainEl) mainEl.textContent = text;
+      if (sText) sText.textContent = text;
+      if (mText) mText.textContent = text;
+      if (sBadge) sBadge.classList.toggle('hidden', !appState.timer.running);
+      if (mBadge) mBadge.classList.toggle('hidden', !appState.timer.running);
+    }
+
+    function toggleTimer() {
+      if (appState.timer.running) {
+        appState.timer.elapsedMs += Date.now() - appState.timer.startTime;
+        appState.timer.running = false;
+        clearInterval(appState.timer.intervalId);
+        appState.timer.intervalId = null;
+      } else {
+        appState.timer.startTime = Date.now();
+        appState.timer.running = true;
+        appState.timer.intervalId = setInterval(updateTimerUI, 500);
+      }
+      updateTimerUI();
+      if (appState.currentTab === 'create' && appState.createStep === 1) renderMain();
+    }
+
+    function resetTimer() {
+      appState.timer.running = false;
+      appState.timer.elapsedMs = 0;
+      appState.timer.startTime = null;
+      if (appState.timer.intervalId) clearInterval(appState.timer.intervalId);
+      appState.timer.intervalId = null;
+      updateTimerUI();
+      if (appState.currentTab === 'create' && appState.createStep === 1) renderMain();
+    }
+
+    function applyTimerToMinutes() {
+      const mins = Math.max(1, Math.round(getCurrentTimerMs() / 60000));
+      appState.draft.minutes = mins;
+      showToast(`勉強時間に ${mins} 分を反映しました`, 'success');
+      renderMain();
+    }
+
+    /* =====================================================================
+       11. テスト・自己採点・結果画面
+       ===================================================================== */
+    function startCreateQuiz() {
+      if (appState.timer.running) toggleTimer();
+      appState.quiz = {
+        mode: 'create',
+        sessionId: null,
+        questions: appState.draft.questions.map(q => ({ ...q, redSheetRects: normalizeQuestionRects(q).map(r => ({ ...r })) })),
+        currentIndex: 0,
+        answerShown: false,
+        answers: new Array(appState.draft.questions.length).fill(null),
+        lastResult: null,
+        revealedMasks: {}
+      };
+      appState.createStep = 3;
+      renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function startReview(sessionId) {
+      const session = appState.sessions.find(s => s.id === sessionId);
+      if (!session) return;
+      let target = session.questions.map(q => ({ ...q, redSheetRects: normalizeQuestionRects(q).map(r => ({ ...r })) }));
+      if (appState.reviewOnlyWrong) {
+        const wrongs = target.filter(q => q.lastCorrect === false);
+        if (wrongs.length > 0) target = wrongs;
+      }
+      if (appState.reviewRandom) {
+        for (let i = target.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [target[i], target[j]] = [target[j], target[i]];
+        }
+      }
+      appState.quiz = {
+        mode: 'review',
+        sessionId: session.id,
+        questions: target,
+        currentIndex: 0,
+        answerShown: false,
+        answers: new Array(target.length).fill(null),
+        lastResult: null,
+        revealedMasks: {}
+      };
+      closeDetailModal();
+      appState.currentTab = 'review';
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderQuizView() {
+      const qs = appState.quiz;
+      const q = qs.questions[qs.currentIndex];
+      const total = qs.questions.length;
+      const meta = DIFFICULTY_META[q.difficulty] || DIFFICULTY_META.standard;
+      const rects = normalizeQuestionRects(q);
+      const pct = Math.round(((qs.currentIndex + 1) / total) * 100);
+
+      return `
+        <div class="stack fade-in" style="max-width:720px;margin:0 auto;">
+          <div class="row-between" style="font-size:12px;font-weight:700;">
+            <span class="badge ${qs.mode === 'review' ? 'badge-amber' : 'badge-indigo'}">${qs.mode === 'review' ? '復習モード' : '確認テスト'}</span>
+            <span style="color:var(--text-sub);">問題 ${qs.currentIndex + 1} / ${total}</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:var(--primary);"></div></div>
+
+          <div class="card stack" style="padding:24px;">
+            <div class="row-between" style="padding-bottom:10px;border-bottom:1px solid var(--border);">
+              <span class="badge ${meta.badge}">${meta.label} ×${meta.mult}</span>
+              ${qs.currentIndex > 0 ? `<button type="button" style="font-size:12px;font-weight:700;color:var(--text-sub);" onclick="quizPrev()">← 前の問題へ</button>` : ''}
+            </div>
+
+            <div class="stack-sm">
+              <div style="font-size:11px;font-weight:700;color:var(--text-muted);">問題</div>
+              ${q.questionText ? `<p style="font-size:17px;font-weight:700;white-space:pre-wrap;">${escapeHtml(q.questionText)}</p>` : ''}
+              ${q.questionImage ? `
+                <div>
+                  <div class="redsheet-stage">
+                    <img src="${q.questionImage}" alt="問題画像" onclick="openLightbox('${q.questionImage}', '問題画像')" style="cursor:zoom-in;">
+                    ${rects.map((r, rIdx) => {
+                      const key = `${qs.currentIndex}_${rIdx}`;
+                      const revealed = qs.answerShown || !!qs.revealedMasks[key];
+                      return `<div class="redsheet-rect ${revealed ? 'revealed' : ''}" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;"
+                        onclick="toggleQuizMask('${key}')">${revealed ? '隠す' : 'タップで解除'}</div>`;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            ${!qs.answerShown ? `
+              <button type="button" class="btn btn-primary btn-lg" style="width:100%;" onclick="showQuizAnswer()">答えを見る（Spaceキー可）</button>
+            ` : `
+              <div class="stack-sm fade-in" style="padding-top:16px;border-top:2px dashed var(--border);">
+                <div style="font-size:11px;font-weight:700;color:var(--emerald);">解答・解説</div>
+                ${q.answerText ? `<p style="font-size:16px;font-weight:700;white-space:pre-wrap;">${escapeHtml(q.answerText)}</p>` : `<p style="font-size:13px;color:var(--text-muted);">（赤シート解除済み）</p>`}
+                ${q.answerImage ? `<div class="redsheet-stage"><img src="${q.answerImage}" alt="解答画像" style="cursor:zoom-in;" onclick="openLightbox('${q.answerImage}', '解答・解説画像')"></div>` : ''}
+                <div class="grid-2" style="margin-top:8px;">
+                  <button type="button" class="btn btn-soft-rose btn-lg" onclick="gradeQuiz(false)">× 不正解</button>
+                  <button type="button" class="btn btn-emerald btn-lg" onclick="gradeQuiz(true)">○ 正解</button>
+                </div>
+              </div>
+            `}
+          </div>
+
+          <div style="text-align:center;">
+            <button type="button" style="font-size:12px;font-weight:700;color:var(--text-muted);" onclick="cancelQuiz()">中断して戻る</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleQuizMask(key) {
+      appState.quiz.revealedMasks[key] = !appState.quiz.revealedMasks[key];
+      renderMain();
+    }
+
+    function showQuizAnswer() {
+      appState.quiz.answerShown = true;
+      renderMain();
+    }
+
+    function quizPrev() {
+      if (appState.quiz.currentIndex > 0) {
+        appState.quiz.currentIndex--;
+        appState.quiz.answerShown = false;
+        renderMain();
+      }
+    }
+
+    function cancelQuiz() {
+      if (appState.quiz.mode === 'create') appState.createStep = 2;
+      else { appState.quiz.sessionId = null; appState.quiz.lastResult = null; }
+      renderMain();
+    }
+
+    async function gradeQuiz(isCorrect) {
+      const qs = appState.quiz;
+      qs.answers[qs.currentIndex] = isCorrect;
+      qs.questions[qs.currentIndex].lastCorrect = isCorrect;
+
+      if (qs.currentIndex + 1 < qs.questions.length) {
+        qs.currentIndex++;
+        qs.answerShown = false;
+        renderMain();
+        return;
+      }
+
+      const correctCount = qs.answers.filter(Boolean).length;
+      const totalCount = qs.questions.length;
+      const k = appState.settings.k;
+      const nowIso = new Date().toISOString();
+
+      if (qs.mode === 'create') {
+        const calc = calculateLearningScore(appState.draft.minutes, correctCount, totalCount, qs.questions, k);
+        const fallbackName = generateAutoTestName({ subject: appState.draft.subject, unit: appState.draft.unit, questions: qs.questions, style: appState.draft.namingStyle }).testName;
+        const newSession = {
+          id: 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          subject: (appState.draft.subject || 'その他').trim(),
+          unit: (appState.draft.unit || '無題の単元').trim(),
+          testName: (appState.draft.testName || '').trim() || fallbackName,
+          namingStyle: appState.draft.namingStyle || 'standard',
+          minutes: calc.t,
+          createdAt: nowIso,
+          lastAnsweredAt: nowIso,
+          correctCount,
+          totalCount,
+          accuracy: calc.r,
+          difficultyAvg: calc.D,
+          qFactor: calc.Q,
+          kUsed: k,
+          learningScore: calc.score,
+          questions: qs.questions,
+          reviewHistory: []
+        };
+        appState.sessions.unshift(newSession);
+        await saveSession(newSession);
+        qs.lastResult = { type: 'create', session: newSession, calc, wrongQuestions: qs.questions.filter((_, i) => !qs.answers[i]) };
+        appState.createStep = 4;
+        showToast('学習記録とスコアを保存しました！', 'success');
+      } else {
+        const session = appState.sessions.find(s => s.id === qs.sessionId);
+        if (!session) return;
+        const prevAcc = Math.round((session.accuracy || 0) * 100);
+        const calc = calculateReviewBonus(session, correctCount, totalCount);
+        if (!session.reviewHistory) session.reviewHistory = [];
+        session.reviewHistory.push({
+          id: 'rev_' + Date.now(),
+          reviewedAt: nowIso,
+          correctCount, totalCount,
+          accuracy: calc.r,
+          daysElapsed: calc.days,
+          factor: calc.factor,
+          baseScore: calc.baseScore,
+          bonus: calc.bonus
+        });
+        session.lastAnsweredAt = nowIso;
+        session.accuracy = calc.r;
+        session.correctCount = correctCount;
+        qs.questions.forEach(rq => {
+          const orig = session.questions.find(o => o.id === rq.id);
+          if (orig) orig.lastCorrect = rq.lastCorrect;
+        });
+        await saveSession(session);
+        qs.lastResult = { type: 'review', session, calc, prevAcc, wrongQuestions: qs.questions.filter((_, i) => !qs.answers[i]) };
+        showToast(`復習ボーナス +${calc.bonus.toFixed(1)}点 を記録しました！`, 'success');
+      }
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderResultView() {
+      const res = appState.quiz.lastResult;
+      if (!res) return '';
+      const { session, calc, wrongQuestions } = res;
+
+      if (res.type === 'create') {
+        return `
+          <div class="stack fade-in" style="max-width:680px;margin:0 auto;">
+            <div class="card stack" style="text-align:center;">
+              <div><span class="badge badge-emerald">保存完了（${getStorageLabel()}）</span></div>
+              <h2 style="font-size:21px;font-weight:800;">${escapeHtml(session.testName || session.unit)}</h2>
+              <p style="font-size:12px;color:var(--text-sub);margin-top:-10px;">${escapeHtml(session.subject)}「${escapeHtml(session.unit)}」</p>
+              <div>
+                <div style="font-size:12px;font-weight:700;color:var(--text-sub);">獲得した学習スコア</div>
+                <div class="tabular" style="font-size:48px;font-weight:800;color:var(--primary);">${calc.score.toFixed(1)}<span style="font-size:16px;color:var(--text-muted);margin-left:4px;">点</span></div>
+              </div>
+              <div class="card-sm" style="background:#F8FAFC;text-align:left;">
+                <div style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:6px;">計算内訳（${calc.k}乗型）</div>
+                <div class="mono" style="font-size:13px;background:#fff;padding:10px;border-radius:10px;border:1px solid var(--border);overflow-x:auto;">
+                  ${calc.t}分 × (${calc.r.toFixed(2)})<sup>${calc.k}</sup> × ${calc.D.toFixed(2)} × ${calc.Q.toFixed(2)} = <b style="color:var(--primary);">${calc.score.toFixed(1)}点</b>
+                </div>
+              </div>
+            </div>
+            ${wrongQuestions.length > 0 ? `
+              <div class="card stack-sm" style="border-color:var(--rose-border);">
+                <h3 style="font-size:14px;font-weight:800;color:var(--rose);">間違えた問題（${wrongQuestions.length}問）</h3>
+                ${wrongQuestions.map(q => `<div class="card-sm" style="background:var(--rose-soft);border-color:var(--rose-border);font-size:12px;"><b>${escapeHtml(q.questionText || '（画像問題）')}</b><div style="color:#9F1239;margin-top:4px;">答え：${escapeHtml(q.answerText || '（画像参照）')}</div></div>`).join('')}
+              </div>
+            ` : ''}
+            <div class="row" style="justify-content:center;">
+              <button type="button" class="btn btn-primary" onclick="resetDraftAndStartNew()">続けて別の単元を記録</button>
+              <button type="button" class="btn btn-outline" onclick="switchTab('home')">ホームへ戻る</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const diffAcc = calc.rPct - res.prevAcc;
+      return `
+        <div class="stack fade-in" style="max-width:680px;margin:0 auto;">
+          <div class="card stack" style="text-align:center;border-color:var(--amber-border);">
+            <div><span class="badge badge-amber">${calc.label}（${calc.days}日ぶり）</span></div>
+            <h2 style="font-size:21px;font-weight:800;">${escapeHtml(session.testName || session.unit)}</h2>
+            <div>
+              <div style="font-size:12px;font-weight:700;color:#B45309;">獲得した復習ボーナス</div>
+              <div class="tabular" style="font-size:48px;font-weight:800;color:var(--amber);">+${calc.bonus.toFixed(1)}<span style="font-size:16px;color:var(--text-muted);margin-left:4px;">点</span></div>
+            </div>
+            <div><span class="badge badge-slate">前回 ${res.prevAcc}% → 今回 ${calc.rPct}% (${diffAcc >= 0 ? '+' : ''}${diffAcc}%)</span></div>
+            <div class="card-sm" style="background:#F8FAFC;text-align:left;">
+              <div class="mono" style="font-size:13px;">基準${calc.baseScore} × (${calc.r.toFixed(2)})<sup>2</sup> × ${calc.factor.toFixed(2)} = <b style="color:var(--amber);">+${calc.bonus.toFixed(1)}点</b></div>
+              <p style="font-size:11px;color:var(--text-muted);margin-top:6px;">※初回スコア（${session.learningScore}点）は上書きされず別枠で加算されます。</p>
+            </div>
+          </div>
+          <div class="row" style="justify-content:center;">
+            <button type="button" class="btn btn-amber" onclick="appState.quiz.sessionId=null;appState.quiz.lastResult=null;renderMain()">復習一覧に戻る</button>
+            <button type="button" class="btn btn-outline" onclick="switchTab('home')">ホームへ戻る</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function resetDraftAndStartNew() {
+      appState.draft = createEmptyDraft();
+      appState.createStep = 1;
+      appState.quiz.lastResult = null;
+      renderMain();
+    }
+
+    /* =====================================================================
+       12. タブ③ 復習
+       ===================================================================== */
+    function renderReviewTab() {
+      if (appState.quiz.mode === 'review' && appState.quiz.sessionId) {
+        return appState.quiz.lastResult ? renderResultView() : renderQuizView();
+      }
+
+      const items = appState.sessions.map(s => {
+        const days = getElapsedDays(s.lastAnsweredAt || s.createdAt);
+        const info = getReviewFactorInfo(days);
+        const maxBonus = round1(Math.max(Number(s.learningScore) || 0, 20) * info.factor);
+        return { s, days, info, maxBonus };
+      });
+
+      const filtered = items.filter(({ s, info }) => {
+        if (appState.reviewFilter === 'all') return true;
+        if (appState.reviewFilter === 'weak') return (s.accuracy || 0) < 0.6;
+        return info.tier === appState.reviewFilter;
+      }).sort((a, b) => b.days - a.days);
+
+      return `
+        <div class="stack fade-in">
+          <div>
+            <h2 style="font-size:22px;font-weight:800;">復習</h2>
+            <p style="font-size:13px;color:var(--text-sub);">時間を空けて思い出すほど、大きな復習ボーナスがもらえます。</p>
+          </div>
+
+          <div class="card stack-sm">
+            <div class="row" style="gap:6px;">
+              ${[
+                { id: 'all', label: 'すべて' },
+                { id: 'long', label: '+70% 長期' },
+                { id: 'mid', label: '+40% 中期' },
+                { id: 'short', label: '+20% 短期' },
+                { id: 'weak', label: '要復習' },
+                { id: 'none', label: '確認のみ' }
+              ].map(f => `<button type="button" class="chip ${appState.reviewFilter === f.id ? 'active' : ''}" onclick="appState.reviewFilter='${f.id}';renderMain()">${f.label}</button>`).join('')}
+            </div>
+            <div class="row" style="padding-top:10px;border-top:1px solid var(--border);font-size:12px;font-weight:700;gap:18px;">
+              <label class="row" style="gap:6px;cursor:pointer;"><input type="checkbox" ${appState.reviewRandom ? 'checked' : ''} onchange="appState.reviewRandom=this.checked">問題順をランダム</label>
+              <label class="row" style="gap:6px;cursor:pointer;"><input type="checkbox" ${appState.reviewOnlyWrong ? 'checked' : ''} onchange="appState.reviewOnlyWrong=this.checked">前回間違えた問題のみ</label>
+            </div>
+          </div>
+
+          ${appState.sessions.length === 0 ? `
+            <div class="empty-state">
+              <div style="font-size:15px;font-weight:800;">復習できるテストはまだありません</div>
+              <p style="font-size:12px;color:var(--text-sub);">学習を記録して1日以上経つと、ボーナス付きの復習対象がここに表示されます。</p>
+              <button type="button" class="btn btn-primary" onclick="startNewStudy()">最初の問題・学習記録を作成</button>
+            </div>
+          ` : filtered.length === 0 ? `<div class="empty-state"><p style="font-size:13px;color:var(--text-sub);">該当する復習カードがありません。</p></div>` : `
+            <div class="grid-2">
+              ${filtered.map(({ s, days, info, maxBonus }) => `
+                <div class="card stack-sm" style="justify-content:space-between;">
+                  <div>
+                    <div class="row-between" style="margin-bottom:8px;">
+                      <span class="badge ${info.badgeClass}">${info.label}（${days}日前）</span>
+                      <span class="badge badge-indigo">${escapeHtml(s.subject)}</span>
+                    </div>
+                    <h3 style="font-size:16px;font-weight:800;">${escapeHtml(s.testName || s.unit)}</h3>
+                    <div style="font-size:12px;color:var(--text-sub);margin-top:4px;">${escapeHtml(s.unit)} ・ 前回正答率 <b>${Math.round((s.accuracy || 0) * 100)}%</b> ・ ${s.totalCount}問</div>
+                  </div>
+                  <div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">
+                    <div>
+                      <div style="font-size:10px;color:var(--text-muted);font-weight:700;">全問正解で最大</div>
+                      <div class="tabular" style="font-size:18px;font-weight:800;color:${maxBonus > 0 ? 'var(--amber)' : 'var(--text-muted)'};">+${maxBonus.toFixed(1)}点</div>
+                    </div>
+                    <button type="button" class="btn ${maxBonus > 0 ? 'btn-amber' : 'btn-primary'}" onclick="startReview('${s.id}')">復習スタート</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       13. タブ④ 履歴＆分析（インラインSVGグラフ2種）
+       ===================================================================== */
+    function renderHistoryTab() {
+      const subjects = ['all', ...new Set(appState.sessions.map(s => s.subject))];
+      const subjectMap = {};
+      appState.sessions.forEach(s => {
+        if (!subjectMap[s.subject]) subjectMap[s.subject] = { subject: s.subject, minutes: 0, score: 0 };
+        subjectMap[s.subject].minutes += Number(s.minutes) || 0;
+        subjectMap[s.subject].score += (Number(s.learningScore) || 0) + getSessionTotalBonus(s);
+      });
+      const subjectStats = Object.values(subjectMap).map(x => ({
+        ...x, score: round1(x.score), ratio: x.minutes > 0 ? x.score / x.minutes : 0
+      }));
+
+      const kw = appState.historySearch.trim().toLowerCase();
+      let list = appState.sessions.filter(s => {
+        if (appState.historySubject !== 'all' && s.subject !== appState.historySubject) return false;
+        if (kw && !(`${s.subject} ${s.unit} ${s.testName || ''}`.toLowerCase().includes(kw))) return false;
+        return true;
+      });
+      if (appState.historySort === 'newest') list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      if (appState.historySort === 'score') list.sort((a, b) => b.learningScore - a.learningScore);
+      if (appState.historySort === 'lowAcc') list.sort((a, b) => (a.accuracy || 0) - (b.accuracy || 0));
+
+      return `
+        <div class="stack fade-in">
+          <div>
+            <h2 style="font-size:22px;font-weight:800;">履歴＆分析</h2>
+            <p style="font-size:13px;color:var(--text-sub);">勉強時間とスコアの差から、勉強法の見直しサインがわかります。</p>
+          </div>
+
+          <div class="grid-2">
+            <div class="card" style="position:relative;">
+              <div class="row-between" style="margin-bottom:10px;">
+                <h3 style="font-size:14px;font-weight:800;">科目別：勉強時間 vs スコア</h3>
+                <span style="font-size:11px;font-weight:700;color:var(--text-sub);">■時間(分)　<span style="color:var(--emerald);">■スコア</span></span>
+              </div>
+              ${renderSubjectBarSvg(subjectStats)}
+              <div id="chart-tooltip-1" class="svg-tooltip hidden"></div>
+              <div class="row" style="margin-top:10px;gap:6px;">
+                ${subjectStats.filter(x => x.minutes >= 30 && x.ratio < 0.45).map(x => `<span class="badge badge-rose">⚠ ${escapeHtml(x.subject)}：勉強法の見直しサイン</span>`).join('')}
+              </div>
+            </div>
+
+            <div class="card" style="position:relative;">
+              <div class="row-between" style="margin-bottom:10px;">
+                <h3 style="font-size:14px;font-weight:800;">直近履歴：勉強時間 vs スコア</h3>
+                <span style="font-size:11px;font-weight:700;color:var(--text-sub);">■時間(分)　<span style="color:var(--emerald);">■スコア</span></span>
+              </div>
+              ${renderSessionBarSvg([...appState.sessions].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)).slice(-6))}
+              <div id="chart-tooltip-2" class="svg-tooltip hidden"></div>
+            </div>
+          </div>
+
+          <div class="card row" style="padding:14px;">
+            <select class="select" style="width:auto;min-width:120px;" onchange="appState.historySubject=this.value;renderMain()">
+              ${subjects.map(sub => `<option value="${escapeHtml(sub)}" ${appState.historySubject === sub ? 'selected' : ''}>${sub === 'all' ? '全科目' : escapeHtml(sub)}</option>`).join('')}
+            </select>
+            <input class="input" style="flex:1;min-width:180px;" type="text" value="${escapeHtml(appState.historySearch)}" oninput="appState.historySearch=this.value;renderMain()" placeholder="テスト名・単元名で検索...">
+            <select class="select" style="width:auto;" onchange="appState.historySort=this.value;renderMain()">
+              <option value="newest" ${appState.historySort === 'newest' ? 'selected' : ''}>新しい順</option>
+              <option value="score" ${appState.historySort === 'score' ? 'selected' : ''}>スコア高い順</option>
+              <option value="lowAcc" ${appState.historySort === 'lowAcc' ? 'selected' : ''}>正答率低い順</option>
+            </select>
+          </div>
+
+          ${appState.sessions.length === 0 ? `
+            <div class="empty-state">
+              <div style="font-size:15px;font-weight:800;">まだ学習履歴がありません</div>
+              <p style="font-size:12px;color:var(--text-sub);">学習時間と自作問題を記録すると、ここにスコアとグラフがたまります。</p>
+              <button type="button" class="btn btn-primary" onclick="startNewStudy()">最初の問題・学習記録を作成</button>
+            </div>
+          ` : list.length === 0 ? `<div class="empty-state"><p style="font-size:13px;color:var(--text-sub);">条件に一致する履歴がありません。</p></div>` : `
+            <div class="stack-sm">
+              ${list.map(s => {
+                const bonus = getSessionTotalBonus(s);
+                const dt = new Date(s.createdAt);
+                return `
+                  <div class="card row-between" style="cursor:pointer;" onclick="openDetailModal('${s.id}')">
+                    <div style="min-width:0;flex:1;">
+                      <div class="row" style="gap:6px;margin-bottom:4px;">
+                        <span class="badge badge-indigo">${escapeHtml(s.subject)}</span>
+                        <span style="font-size:11px;color:var(--text-muted);font-weight:700;">${dt.getFullYear()}/${dt.getMonth() + 1}/${dt.getDate()}</span>
+                        ${(s.accuracy || 0) < 0.6 ? `<span class="badge badge-rose">要復習</span>` : ''}
+                      </div>
+                      <div class="truncate" style="font-size:15px;font-weight:800;">${escapeHtml(s.testName || s.unit)}</div>
+                      <div style="font-size:12px;color:var(--text-sub);">${escapeHtml(s.unit)} ・ ${s.minutes}分 ・ 正答率 ${Math.round((s.accuracy || 0) * 100)}% ・ ${s.totalCount}問 ・ 復習 ${s.reviewHistory?.length || 0}回</div>
+                    </div>
+                    <div style="text-align:right;flex-shrink:0;">
+                      <div class="tabular" style="font-size:18px;font-weight:800;color:var(--primary);">${s.learningScore}点</div>
+                      ${bonus > 0 ? `<div style="font-size:11px;font-weight:700;color:var(--amber);">ボーナス +${bonus.toFixed(1)}点</div>` : `<div style="font-size:11px;color:var(--text-muted);">詳細 →</div>`}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderSubjectBarSvg(stats) {
+      if (stats.length === 0) return `<div class="empty-state" style="padding:40px 16px;font-size:12px;color:var(--text-muted);">記録が増えると科目別の比較グラフが表示されます</div>`;
+      const W = 420, H = 190, pL = 36, pR = 14, pT = 16, pB = 32;
+      const cw = W - pL - pR, ch = H - pT - pB;
+      const maxVal = Math.max(40, ...stats.map(s => Math.max(s.minutes, s.score))) * 1.15;
+      const step = cw / stats.length;
+      const bw = Math.min(24, step * 0.34);
+      return `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;">
+          <line x1="${pL}" y1="${pT}" x2="${W - pR}" y2="${pT}" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+          <line x1="${pL}" y1="${pT + ch / 2}" x2="${W - pR}" y2="${pT + ch / 2}" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+          <line x1="${pL}" y1="${pT + ch}" x2="${W - pR}" y2="${pT + ch}" stroke="#94A3B8"/>
+          <text x="${pL - 6}" y="${pT + 4}" text-anchor="end" font-size="10" fill="#94A3B8">${Math.round(maxVal)}</text>
+          <text x="${pL - 6}" y="${pT + ch}" text-anchor="end" font-size="10" fill="#94A3B8">0</text>
+          ${stats.map((s, i) => {
+            const cx = pL + step * i + step / 2;
+            const h1 = (s.minutes / maxVal) * ch, h2 = (s.score / maxVal) * ch;
+            const tip = `${s.subject}: ${s.minutes}分 / ${s.score}点`;
+            return `<g class="svg-tip-target" data-tip-id="chart-tooltip-1" data-tip="${escapeHtml(tip)}">
+              <rect x="${cx - bw - 2}" y="${pT + ch - h1}" width="${bw}" height="${h1}" rx="4" fill="#4F46E5"/>
+              <rect x="${cx + 2}" y="${pT + ch - h2}" width="${bw}" height="${h2}" rx="4" fill="#059669"/>
+              <text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="11" font-weight="bold" fill="#475569">${escapeHtml(s.subject.slice(0, 4))}</text>
+            </g>`;
+          }).join('')}
+        </svg>
+      `;
+    }
+
+    function renderSessionBarSvg(list) {
+      if (list.length === 0) return `<div class="empty-state" style="padding:40px 16px;font-size:12px;color:var(--text-muted);">記録が増えると履歴ごとの比較グラフが表示されます</div>`;
+      const W = 420, H = 190, pL = 36, pR = 14, pT = 16, pB = 32;
+      const cw = W - pL - pR, ch = H - pT - pB;
+      const maxVal = Math.max(40, ...list.map(s => Math.max(s.minutes || 0, s.learningScore || 0))) * 1.15;
+      const step = cw / list.length;
+      const bw = Math.min(22, step * 0.34);
+      return `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;">
+          <line x1="${pL}" y1="${pT}" x2="${W - pR}" y2="${pT}" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+          <line x1="${pL}" y1="${pT + ch / 2}" x2="${W - pR}" y2="${pT + ch / 2}" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+          <line x1="${pL}" y1="${pT + ch}" x2="${W - pR}" y2="${pT + ch}" stroke="#94A3B8"/>
+          <text x="${pL - 6}" y="${pT + 4}" text-anchor="end" font-size="10" fill="#94A3B8">${Math.round(maxVal)}</text>
+          <text x="${pL - 6}" y="${pT + ch}" text-anchor="end" font-size="10" fill="#94A3B8">0</text>
+          ${list.map((s, i) => {
+            const cx = pL + step * i + step / 2;
+            const h1 = ((s.minutes || 0) / maxVal) * ch, h2 = ((s.learningScore || 0) / maxVal) * ch;
+            const tip = `${s.testName || s.unit}: ${s.minutes}分 / ${s.learningScore}点`;
+            return `<g class="svg-tip-target" data-tip-id="chart-tooltip-2" data-tip="${escapeHtml(tip)}">
+              <rect x="${cx - bw - 2}" y="${pT + ch - h1}" width="${bw}" height="${h1}" rx="4" fill="#4F46E5"/>
+              <rect x="${cx + 2}" y="${pT + ch - h2}" width="${bw}" height="${h2}" rx="4" fill="#059669"/>
+              <text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="10" font-weight="bold" fill="#64748B">${escapeHtml((s.subject || '').slice(0, 3))}</text>
+            </g>`;
+          }).join('')}
+        </svg>
+      `;
+    }
+
+    function attachChartTooltips() {
+      document.querySelectorAll('.svg-tip-target').forEach(el => {
+        const tipId = el.getAttribute('data-tip-id');
+        const tipText = el.getAttribute('data-tip');
+        const tipEl = document.getElementById(tipId);
+        if (!tipEl) return;
+        const show = () => { tipEl.textContent = tipText; tipEl.classList.remove('hidden'); };
+        const hide = () => tipEl.classList.add('hidden');
+        el.addEventListener('mouseenter', show);
+        el.addEventListener('mouseleave', hide);
+        el.addEventListener('click', show);
+      });
+    }
+
+    /* セッション詳細モーダル */
+    function openDetailModal(sessionId) {
+      const s = appState.sessions.find(x => x.id === sessionId);
+      if (!s) return;
+      const bonus = getSessionTotalBonus(s);
+      const header = document.getElementById('detail-modal-header');
+      const body = document.getElementById('detail-modal-body');
+      const footer = document.getElementById('detail-modal-footer');
+      const modal = document.getElementById('detail-modal');
+      if (!header || !body || !footer || !modal) return;
+
+      header.innerHTML = `
+        <div class="row" style="gap:6px;margin-bottom:4px;">
+          <span class="badge badge-indigo">${escapeHtml(s.subject)}</span>
+          <span style="font-size:12px;color:var(--text-sub);">${s.minutes}分 ・ 正答率 ${Math.round((s.accuracy || 0) * 100)}%</span>
+        </div>
+        <div class="row">
+          <h3 style="font-size:18px;font-weight:800;">${escapeHtml(s.testName || s.unit)}</h3>
+          <button type="button" class="btn btn-soft-indigo btn-xs" onclick="autoRenameSession('${s.id}')">自動再命名</button>
+          <button type="button" class="btn btn-outline btn-xs" onclick="promptEditSessionTestName('${s.id}')">名前を編集</button>
+        </div>
+        <div style="font-size:12px;color:var(--text-sub);margin-top:2px;">単元：${escapeHtml(s.unit)}</div>
+      `;
+
+      body.innerHTML = `
+        <div class="grid-3" style="text-align:center;">
+          <div class="card-sm" style="background:var(--primary-soft);border-color:var(--primary-border);"><div style="font-size:11px;font-weight:700;color:var(--primary);">学習スコア</div><div style="font-size:20px;font-weight:800;">${s.learningScore}点</div></div>
+          <div class="card-sm" style="background:var(--amber-soft);border-color:var(--amber-border);"><div style="font-size:11px;font-weight:700;color:#B45309;">復習ボーナス計</div><div style="font-size:20px;font-weight:800;color:var(--amber);">+${bonus.toFixed(1)}点</div></div>
+          <div class="card-sm"><div style="font-size:11px;font-weight:700;color:var(--text-sub);">難易度 / 問題数</div><div style="font-size:15px;font-weight:800;margin-top:4px;">×${(s.difficultyAvg || 1).toFixed(2)} / ×${(s.qFactor || 1).toFixed(2)}</div></div>
+        </div>
+        <div class="stack-sm">
+          <h4 style="font-size:14px;font-weight:800;">自作問題一覧（${s.questions.length}問）</h4>
+          ${s.questions.map((q, i) => `
+            <div class="card-sm" style="background:#F8FAFC;">
+              <div class="row-between" style="margin-bottom:6px;">
+                <span style="font-size:12px;font-weight:800;">Q${i + 1} <span class="badge ${DIFFICULTY_META[q.difficulty]?.badge || 'badge-slate'}">${DIFFICULTY_META[q.difficulty]?.label || '標準'}</span></span>
+                <span style="font-size:12px;font-weight:700;color:${q.lastCorrect === true ? 'var(--emerald)' : (q.lastCorrect === false ? 'var(--rose)' : 'var(--text-muted)')};">${q.lastCorrect === true ? '○ 正解' : (q.lastCorrect === false ? '× 不正解' : '未採点')}</span>
+              </div>
+              ${q.questionText ? `<p style="font-size:13px;font-weight:700;white-space:pre-wrap;">${escapeHtml(q.questionText)}</p>` : ''}
+              ${q.questionImage ? `<img src="${q.questionImage}" alt="問題画像" style="max-height:160px;border-radius:10px;border:1px solid var(--border);margin-top:6px;cursor:zoom-in;" onclick="openLightbox('${q.questionImage}', 'Q${i + 1} 問題')">` : ''}
+              <div style="font-size:12px;margin-top:8px;padding-top:6px;border-top:1px solid var(--border);"><b style="color:var(--emerald);">解答：</b>${escapeHtml(q.answerText || '（画像参照）')}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      footer.innerHTML = `
+        <button type="button" class="btn btn-soft-rose btn-xs" onclick="confirmDeleteSession('${s.id}')">この記録を削除</button>
+        <div class="row">
+          <button type="button" class="btn btn-outline btn-xs" onclick="closeDetailModal()">閉じる</button>
+          <button type="button" class="btn btn-amber btn-xs" onclick="startReview('${s.id}')">ここから復習</button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detail-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function confirmDeleteSession(sessionId) {
+      showConfirmModal({
+        title: '学習記録の削除',
+        bodyHtml: 'この学習記録と自作問題を完全に削除しますか？元に戻すことはできません。',
+        confirmText: '削除する',
+        confirmClass: 'btn-rose',
+        onConfirm: async () => {
+          appState.sessions = appState.sessions.filter(s => s.id !== sessionId);
+          await removeSession(sessionId);
+          closeDetailModal();
+          renderAll();
+          showToast('学習記録を削除しました', 'info');
+        }
+      });
+    }
+
+    async function autoRenameSession(sessionId) {
+      const s = appState.sessions.find(x => x.id === sessionId);
+      if (!s) return;
+      const auto = generateAutoTestName({ subject: s.subject, unit: s.unit, questions: s.questions, style: s.namingStyle || 'standard' });
+      s.testName = auto.testName;
+      await saveSession(s);
+      openDetailModal(sessionId);
+      renderMain();
+      showToast(`「${s.testName}」に更新しました`, 'success');
+    }
+
+    function promptEditSessionTestName(sessionId) {
+      const s = appState.sessions.find(x => x.id === sessionId);
+      if (!s) return;
+      showConfirmModal({
+        title: 'テスト名の編集',
+        bodyHtml: `<input id="modal-rename-input" class="input" type="text" value="${escapeHtml(s.testName || s.unit)}">`,
+        confirmText: '保存する',
+        confirmClass: 'btn-primary',
+        onConfirm: async () => {
+          const val = document.getElementById('modal-rename-input')?.value?.trim();
+          if (!val) return;
+          s.testName = val;
+          await saveSession(s);
+          openDetailModal(sessionId);
+          renderMain();
+          showToast('テスト名を更新しました', 'success');
+        }
+      });
+    }
+
+    /* =====================================================================
+       14. タブ⑤ 設定＆データ管理
+       ===================================================================== */
+    function renderSettingsTab() {
+      const sim = appState.sim;
+      const r = sim.rPct / 100;
+      const q = getQuestionCountFactor(sim.n);
+      const s1 = round1(sim.t * r * sim.d * q);
+      const s2 = round1(sim.t * Math.pow(r, 2) * sim.d * q);
+      const s3 = round1(sim.t * Math.pow(r, 3) * sim.d * q);
+
+      return `
+        <div class="stack fade-in">
+          <div>
+            <h2 style="font-size:22px;font-weight:800;">設定</h2>
+            <p style="font-size:13px;color:var(--text-sub);">計算式の切替・保存先の確認・バックアップ管理が行えます。</p>
+          </div>
+
+          <div class="card stack-sm">
+            <h3 style="font-size:15px;font-weight:800;">理解度の反映モード（指数 k）</h3>
+            <div class="grid-2">
+              <button type="button" class="card-sm" style="text-align:left;border-width:2px;border-color:${appState.settings.k === 2 ? 'var(--primary)' : 'var(--border)'};background:${appState.settings.k === 2 ? 'var(--primary-soft)' : '#fff'};" onclick="setKMode(2)">
+                <div class="row-between"><b>2乗型 (r²)</b><span class="badge badge-indigo">おすすめ</span></div>
+                <p style="font-size:12px;color:var(--text-sub);margin-top:6px;">理解不足だと点がしっかり下がり、納得感のあるバランスです。</p>
+              </button>
+              <button type="button" class="card-sm" style="text-align:left;border-width:2px;border-color:${appState.settings.k === 3 ? 'var(--rose)' : 'var(--border)'};background:${appState.settings.k === 3 ? 'var(--rose-soft)' : '#fff'};" onclick="setKMode(3)">
+                <div class="row-between"><b>3乗型 (r³)</b><span class="badge badge-rose">超ストイック</span></div>
+                <p style="font-size:12px;color:var(--text-sub);margin-top:6px;">曖昧な理解をほぼ許さず、高理解度ほど圧倒的に伸びます。</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="card stack-sm">
+            <h3 style="font-size:15px;font-weight:800;">スコア計算シミュレーター</h3>
+            <div class="grid-2">
+              <div><div class="row-between" style="font-size:12px;font-weight:700;"><span>勉強時間 t</span><span>${sim.t}分</span></div><input type="range" min="10" max="180" step="5" value="${sim.t}" oninput="appState.sim.t=Number(this.value);renderMain()"></div>
+              <div><div class="row-between" style="font-size:12px;font-weight:700;"><span>正答率 r</span><span>${sim.rPct}%</span></div><input type="range" min="0" max="100" step="5" value="${sim.rPct}" oninput="appState.sim.rPct=Number(this.value);renderMain()"></div>
+              <div><div class="row-between" style="font-size:12px;font-weight:700;"><span>難易度倍率 D</span><span>×${sim.d.toFixed(1)}</span></div><input type="range" min="1.0" max="1.5" step="0.1" value="${sim.d}" oninput="appState.sim.d=Number(this.value);renderMain()"></div>
+              <div><div class="row-between" style="font-size:12px;font-weight:700;"><span>問題数 n（係数 ×${q.toFixed(2)}）</span><span>${sim.n}問</span></div><input type="range" min="3" max="10" step="1" value="${sim.n}" oninput="appState.sim.n=Number(this.value);renderMain()"></div>
+            </div>
+            <div class="grid-3" style="text-align:center;">
+              <div class="card-sm" style="background:#F8FAFC;"><div style="font-size:11px;color:var(--text-sub);font-weight:700;">単純掛け算 (r¹)</div><div style="font-size:20px;font-weight:800;">${s1.toFixed(1)}点</div></div>
+              <div class="card-sm" style="background:${appState.settings.k === 2 ? 'var(--primary-soft)' : '#F8FAFC'};border-color:${appState.settings.k === 2 ? 'var(--primary)' : 'var(--border)'};"><div style="font-size:11px;color:var(--primary);font-weight:700;">2乗型 (r²)</div><div style="font-size:20px;font-weight:800;color:var(--primary);">${s2.toFixed(1)}点</div></div>
+              <div class="card-sm" style="background:${appState.settings.k === 3 ? 'var(--rose-soft)' : '#F8FAFC'};border-color:${appState.settings.k === 3 ? 'var(--rose)' : 'var(--border)'};"><div style="font-size:11px;color:var(--rose);font-weight:700;">3乗型 (r³)</div><div style="font-size:20px;font-weight:800;color:var(--rose);">${s3.toFixed(1)}点</div></div>
+            </div>
+          </div>
+
+          <div class="card stack-sm">
+            <div class="row-between">
+              <h3 style="font-size:15px;font-weight:800;">データ管理</h3>
+              <span class="badge badge-slate">現在の保存先：${getStorageLabel()}</span>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn-primary" onclick="exportJsonBackup()">JSONバックアップ書き出し</button>
+              <label class="btn btn-outline" style="cursor:pointer;">
+                JSONバックアップ読み込み
+                <input type="file" accept="application/json" class="hidden" onchange="importJsonBackup(event)">
+              </label>
+              <button type="button" class="btn btn-soft-rose" onclick="confirmResetAll()">全データを削除</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function setKMode(k) {
+      appState.settings.k = k;
+      await saveSettings();
+      renderAll();
+      showToast(`理解度モードを「${k}乗型」に切り替えました`, 'success');
+    }
+
+    function exportJsonBackup() {
+      const data = { version: 1, exportedAt: new Date().toISOString(), settings: appState.settings, sessions: appState.sessions };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `manabiscore_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSONバックアップをダウンロードしました', 'success');
+    }
+
+    async function importJsonBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (!Array.isArray(data.sessions)) throw new Error('バックアップ形式が正しくありません。');
+        appState.sessions = data.sessions;
+        await clearAllSessionsStorage();
+        for (const s of appState.sessions) await saveSession(s);
+        if (data.settings?.k === 2 || data.settings?.k === 3) {
+          appState.settings.k = data.settings.k;
+          await saveSettings();
+        }
+        renderAll();
+        showToast('バックアップを復元しました！', 'success');
+      } catch (err) {
+        showToast(err.message || '読み込みに失敗しました', 'error');
+      }
+    }
+
+    function confirmResetAll() {
+      showConfirmModal({
+        title: '全データの削除',
+        bodyHtml: 'すべての学習記録・自作問題・画像を完全に削除します。よろしいですか？',
+        confirmText: '完全に削除する',
+        confirmClass: 'btn-rose',
+        onConfirm: async () => {
+          await clearAllSessionsStorage();
+          appState.sessions = [];
+          renderAll();
+          showToast('全データを削除しました', 'info');
+        }
+      });
+    }
+
+    /* =====================================================================
+       15. 起動・イベント登録・安全弁（絶対に読み込み中で止まらない設計）
+       ===================================================================== */
+    function hideLoadingAndShowApp() {
+      const loading = document.getElementById('app-loading');
+      const main = document.getElementById('app-main');
+      if (loading) loading.classList.add('hidden');
+      if (main) main.classList.remove('hidden');
+    }
+
+    function showBootError(msg) {
+      const banner = document.getElementById('boot-error-banner');
+      const msgEl = document.getElementById('boot-error-message');
+      if (msgEl) msgEl.textContent = msg;
+      if (banner) banner.classList.remove('hidden');
+    }
+
+    async function initApp() {
+      // 安全弁：万一3秒以内に起動完了しなければ強制解除してUIを表示
+      const failsafeTimer = setTimeout(() => {
+        if (!bootCompleted) {
+          hideLoadingAndShowApp();
+          renderAll();
+        }
+      }, 3000);
+
+      try {
+        // 1) IndexedDB接続（2.5秒タイムアウト・onblocked監視付）
+        db = await openDatabaseWithTimeout(2500);
+        if (db) {
+          storageMode = 'indexeddb';
+          const loadedSettings = await idbGetAll(STORE_SETTINGS);
+          const kEntry = loadedSettings.find(x => x && x.key === 'k');
+          if (kEntry && (kEntry.value === 2 || kEntry.value === 3)) appState.settings.k = kEntry.value;
+
+          let sessions = await idbGetAll(STORE_SESSIONS);
+          // 非ブロッキング・安全マイグレーション（isSample === true のみ削除）
+          try {
+            const legacySamples = sessions.filter(s => s && s.isSample === true);
+            sessions = sessions.filter(s => !s || s.isSample !== true);
+            if (legacySamples.length > 0) {
+              Promise.allSettled(legacySamples.map(s => idbDelete(STORE_SESSIONS, s.id))).catch(() => {});
+            }
+          } catch { /* ignore */ }
+          sessions.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+          appState.sessions = sessions;
+        } else if (canUseLocalStorage()) {
+          storageMode = 'localstorage';
+          try {
+            const rawSet = localStorage.getItem(LS_SETTINGS_KEY);
+            if (rawSet) {
+              const parsedSet = JSON.parse(rawSet);
+              if (parsedSet?.k === 2 || parsedSet?.k === 3) appState.settings.k = parsedSet.k;
+            }
+            const rawSess = localStorage.getItem(LS_SESSIONS_KEY);
+            if (rawSess) {
+              const parsedSess = JSON.parse(rawSess);
+              if (Array.isArray(parsedSess)) {
+                appState.sessions = parsedSess.filter(s => !s || s.isSample !== true);
+              }
+            }
+          } catch { /* ignore */ }
+        } else {
+          storageMode = 'memory';
+        }
+
+        // 旧フラグ掃除（失敗しても起動を止めない）
+        try { localStorage.removeItem(LEGACY_SEEDED_KEY); } catch { /* ignore */ }
+      } catch (err) {
+        storageMode = canUseLocalStorage() ? 'localstorage' : 'memory';
+        showBootError('データの読み込み中に一部エラーが発生したため、安全モードで起動しました。');
+      } finally {
+        bootCompleted = true;
+        clearTimeout(failsafeTimer);
+        hideLoadingAndShowApp();
+        renderAll();
+        updateTimerUI();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const cancelBtn = document.getElementById('modal-cancel-btn');
+      const confirmBtn = document.getElementById('modal-confirm-btn');
+      if (cancelBtn) cancelBtn.addEventListener('click', closeCustomModal);
+      if (confirmBtn) confirmBtn.addEventListener('click', () => {
+        const cb = modalCallback;
+        closeCustomModal();
+        if (cb) cb();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+          const inQuiz = (appState.currentTab === 'create' && appState.createStep === 3) ||
+                         (appState.currentTab === 'review' && appState.quiz.sessionId && !appState.quiz.lastResult);
+          if (inQuiz && !appState.quiz.answerShown) {
+            e.preventDefault();
+            showQuizAnswer();
+          }
+        }
+      });
+
+      initApp();
+    });
+  </script>
+</body>
+</html>
